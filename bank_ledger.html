@@ -274,7 +274,7 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
             <div class="mb-0">
                 <label for="bankDropdown" class="form-label fw-semibold text-muted">Choose a bank account from the list to view details:</label>
                 <select class="form-select form-select-lg" id="bankDropdown">
-                    <option value="" selected disabled>-- Select Bank Account --</option>
+                    <option value="" selected disabled>Select Bank Account</option>
                 </select>
             </div>
         </div>
@@ -340,9 +340,8 @@ const $=id=>document.getElementById(id); let DATA=null;
 async function load(){
   DATA=await loadNodes(['transactions','bank_accounts']);
   const accts=accountList(DATA.bank_accounts);
-  $('bankDropdown').innerHTML='<option value="">-- Select Bank Account --</option>'+
+  $('bankDropdown').innerHTML='<option value="">Select Bank Account</option>'+
     accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}${a.accNo?' — '+esc(a.accNo):''}</option>`).join('');
-  $('bankDropdown').value='kps_zenith';
   $('bankDropdown').addEventListener('change',render); render();
 }
 function render(){
