@@ -326,15 +326,15 @@ async function load(){
   DATA=await loadNodes(['transactions','customers','customer_groups']);
   const custs=activeCustomers(DATA.customers);
   $('customerDropdown').innerHTML='<option value="">- Select Customer -</option>'+
-   '<option value="GROUP:galaxy_nosta">★ COMBINED GROUP: Galaxy Pizza + Nosta Café + Ice-cream Factory</option>'+
+   '<option value="GROUP:ice_cream_factory">★ COMBINED GROUP: Ice Cream Factory (Ali bhai) — 6 Ledgers</option>'+
    custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)} — Outstanding ${fmtN(c.outstanding||0)}</option>`).join('');
   $('customerDropdown').addEventListener('change',render);
 }
 function render(){
   const sel=$('customerDropdown').value; const txs=txList(DATA.transactions);
   let rows=[],title='';
-  if(sel==='GROUP:galaxy_nosta'){ rows=groupRows(txs,{id:'galaxy_nosta',customerCodes:['CU006','CU007']});
-    title='Combined Group Ledger — Galaxy Pizza + Nosta Café + Ice-cream Factory'; }
+  if(sel==='GROUP:ice_cream_factory'){ rows=groupRows(txs,{id:'ice_cream_factory',customerCodes:['CU007','CU024','CU028','CU029','CU044','CU060']});
+    title='Combined Group Ledger — Ice Cream Factory (Ali bhai): CU007 + CU024 + CU028 + CU029 + CU044 + CU060'; }
   else if(sel){ rows=customerRows(txs,sel);
     const c=activeCustomers(DATA.customers).find(x=>x.code===sel);
     title=`[${sel}] ${c?c.name:''}`+(c&&c.payerAliases&&c.payerAliases.length?` — Payer names: ${c.payerAliases.join(', ')}`:''); }
