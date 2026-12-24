@@ -282,15 +282,12 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
         <!-- Customer Ledger Table Section -->
                 <!-- Date Range Filter -->
         <div class="card shadow-sm border-0 rounded-4 mb-3 p-2" style="background:linear-gradient(135deg,#122c5e,#0a1f44);border:1px solid rgba(246,196,83,.55)!important;">
-            <div class="d-flex flex-wrap align-items-end gap-2">
-                <div class="flex-fill" style="min-width:130px;">
-                    <label for="filterStartDate" class="form-label fw-bold mb-1" style="color:#f6c453;font-size:13px;">Start Date</label>
-                    <input type="date" id="filterStartDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;">
-                </div>
-                <div class="flex-fill" style="min-width:130px;">
-                    <label for="filterEndDate" class="form-label fw-bold mb-1" style="color:#f6c453;font-size:13px;">End Date</label>
-                    <input type="date" id="filterEndDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;">
-                </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;">
+                <span style="color:#f6c453;font-weight:700;font-size:12px;white-space:nowrap;">Select date</span>
+                <label for="filterStartDate" style="color:#ffffff;font-weight:700;font-size:12px;white-space:nowrap;margin:0;">From:</label>
+                <input type="date" id="filterStartDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;flex:1 1 0;min-width:0;padding:2px 3px;font-size:11px;">
+                <label for="filterEndDate" style="color:#ffffff;font-weight:700;font-size:12px;white-space:nowrap;margin:0;">To:</label>
+                <input type="date" id="filterEndDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;flex:1 1 0;min-width:0;padding:2px 3px;font-size:11px;">
             </div>
             <div id="filterInfo" class="mt-1" style="color:#ffe9a8;font-size:12px;"></div>
         </div>
