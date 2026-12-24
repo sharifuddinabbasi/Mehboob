@@ -83,7 +83,7 @@ export function customerBalance(txs, code, uptoDate) {
 export function groupRows(txs, group) {
     const codes = group.customerCodes || [];
     return txs.filter(t => (t.scope === 'customer' || t.scope === 'both') &&
-        (codes.includes(t.customerCode) || t.customerCode === 'GROUP:' + (group.id || 'galaxy_nosta')));
+        (codes.includes(t.customerCode) || t.customerCode === 'GROUP:' + (group.id || 'ice_cream_factory')));
 }
 
 // Evidence photos: compressed JPEG data URLs in RTDB "evidence/<txId>/<id>" (Storage not configured)
