@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kps-cache-v6';
+const CACHE_NAME = 'kps-cache-v7';
 const urlsToCache = [
   'index.html',
   'manifest.json',
@@ -10,7 +10,9 @@ const urlsToCache = [
   'customers.html',
   'customers_list.html',
   'payments.html',
-  'receipts.html'
+  'receipts.html',
+  'summary.html',
+  'kps.js'
 ];
 
 self.addEventListener('install', (event) => {
