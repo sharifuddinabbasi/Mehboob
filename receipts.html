@@ -309,226 +309,41 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <!-- Firebase SDK & Logic -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, onValue, update, push, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id); let DATA=null;
+async function load(){
+  DATA=await loadNodes(['transactions','customers','bank_accounts']);
+  $('newCustomer').innerHTML='<option value="">- Customer -</option>'+activeCustomers(DATA.customers)
+    .map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)}</option>`).join('');
+  $('newAccount').innerHTML=accountList(DATA.bank_accounts)
+    .map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
+  if($('newDate'))$('newDate').value=todayISO();
+  render();
+}
+function render(){
+  const rows=txList(DATA.transactions).filter(t=>(t.scope==='account'||t.scope==='both'||t.scope==='receipt_record')&&t.direction==='in'&&['receipt','opening'].includes(t.type));
+  $('receiptsTableBody').innerHTML=rows.map((t,i)=>`<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
+   <td>${esc(t.description||'')}${t.scope==='receipt_record'?' <small>(in UBA ledger)</small>':''}</td>
+   <td>${esc(t.customerName||t.payerName||'')}</td><td class="text-end">${fmt(t.amount)}</td>
+   <td>${esc(t.method||'')}</td><td>${esc(t.account||'')}</td>
+   <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
+}
+window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(); } };
+$('saveNewBtn').addEventListener('click',async()=>{
+  const amount=parseFloat($('newAmount').value)||0, code=$('newCustomer').value, aid=$('newAccount').value;
+  if(amount<=0||!code||!aid){alert('Customer, account aur amount lazmi hai');return;}
+  const c=activeCustomers(DATA.customers).find(x=>x.code===code);
+  const a=accountList(DATA.bank_accounts).find(x=>x.accountId===aid);
+  await push(ref(db,'transactions'),{date:$('newDate').value||todayISO(),type:'receipt',scope:'both',direction:'in',
+    amount,debit:0,credit:amount,customerCode:code,customerName:c?c.name:code,accountId:aid,account:a?acctLabel(a):aid,
+    method:$('newMethod').value,description:$('newDesc').value||'Payment received from customer',
+    category:'Customer Receipt',source:'receipts_entry',createdAt:new Date().toISOString(),
+    groupId:['CU006','CU007'].includes(code)?'galaxy_nosta':null});
+  load();
+});
+load();
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-
-        const receiptsTableBody = document.getElementById('receiptsTableBody');
-
-        let customersList = [];
-        let bankAccountsList = [];
-
-        function formatDateToDisplay(dateStr) {
-            if (!dateStr) return '-';
-            const parts = dateStr.split('-');
-            return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : dateStr;
-        }
-
-        // Fetch Customers and Bank Accounts for dropdowns
-        onValue(ref(db, 'customers'), (snapshot) => {
-            customersList = [];
-            const data = snapshot.val();
-            if (data) {
-                Object.keys(data).forEach(k => {
-                    const c = data[k];
-                    if (c && c.name) customersList.push(c.name);
-                });
-            }
-        });
-
-        onValue(ref(db, 'bank_accounts'), (snapshot) => {
-            bankAccountsList = [];
-            const data = snapshot.val();
-            if (data) {
-                Object.keys(data).forEach((k, index) => {
-                    const b = data[k];
-                    if (b) {
-                        const fullTitle = index === 0 ? (b.title || 'Cash in Hand') : `${b.title} (${b.bankName})`;
-                        bankAccountsList.push(fullTitle);
-                    }
-                });
-            }
-        });
-
-        // Load Receipts Data
-        onValue(ref(db, 'receipts'), (snapshot) => {
-            const data = snapshot.val();
-            receiptsTableBody.innerHTML = '';
-
-            let receiptsArray = [];
-            if (data) {
-                Object.keys(data).forEach(key => {
-                    receiptsArray.push({ id: key, ...data[key] });
-                });
-            }
-
-            // Render existing rows
-            receiptsArray.forEach((item, index) => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td class="fw-bold text-center sr-col">${index + 1}</td>
-                    <td class="date-col" data-field="date" data-id="${item.id}">${formatDateToDisplay(item.date || '')}</td>
-                    <td class="desc-col" data-field="description" data-id="${item.id}">${item.description || ''}</td>
-                    <td class="customer-col" data-field="customer" data-id="${item.id}">${item.customer || ''}</td>
-                    <td class="fw-semibold text-success amount-col" data-field="amount" data-id="${item.id}">${item.amount || ''}</td>
-                    <td class="method-col" data-field="method" data-id="${item.id}">${item.method || ''}</td>
-                    <td class="account-col" data-field="account" data-id="${item.id}">${item.account || ''}</td>
-                    <td class="action-col">
-                        <button class="btn btn-sm btn-outline-danger delete-btn py-0 px-1" data-id="${item.id}" title="Delete Record">
-                            <i class="fa-solid fa-trash"></i>
-                        </button>
-                    </td>
-                `;
-                receiptsTableBody.appendChild(tr);
-            });
-
-            // Add New Entry Row at the bottom
-            const todayStr = new Date().toISOString().split('T')[0];
-            const newTr = document.createElement('tr');
-            newTr.className = "table-light";
-            newTr.innerHTML = `
-                <td class="fw-bold text-center sr-col"><i class="fa-solid fa-plus text-success"></i></td>
-                <td class="date-col"><input type="date" class="form-control form-control-sm text-center" id="newDate" value="${todayStr}"></td>
-                <td class="desc-col"><input type="text" class="form-control form-control-sm" id="newDesc" placeholder="Description"></td>
-                <td class="customer-col">
-                    <select class="form-select form-select-sm" id="newCustomer">
-                        <option value="" selected disabled>-- Select --</option>
-                        ${customersList.map(c => `<option value="${c}">${c}</option>`).join('')}
-                    </select>
-                </td>
-                <td class="amount-col"><input type="number" class="form-control form-control-sm text-end" id="newAmount" placeholder="Amount"></td>
-                <td class="method-col">
-                    <select class="form-select form-select-sm" id="newMethod">
-                        <option value="Cash">Cash</option>
-                        <option value="Bank">Bank</option>
-                        <option value="Cheque">Cheque</option>
-                    </select>
-                </td>
-                <td class="account-col">
-                    <select class="form-select form-select-sm" id="newAccount">
-                        <option value="" selected disabled>-- Select --</option>
-                        ${bankAccountsList.map(acc => `<option value="${acc}">${acc}</option>`).join('')}
-                    </select>
-                </td>
-                <td class="action-col text-center">
-                    <button class="btn btn-sm btn-success py-0 px-1" id="saveNewBtn" title="Save New Entry">
-                        <i class="fa-solid fa-check"></i>
-                    </button>
-                </td>
-            `;
-            receiptsTableBody.appendChild(newTr);
-
-            // Event listener for saving new entry via check button
-            document.getElementById('saveNewBtn').addEventListener('click', () => {
-                const date = document.getElementById('newDate').value;
-                const description = document.getElementById('newDesc').value;
-                const customer = document.getElementById('newCustomer').value;
-                const amount = document.getElementById('newAmount').value;
-                const method = document.getElementById('newMethod').value;
-                const account = document.getElementById('newAccount').value;
-
-                if (date && customer && amount && account) {
-                    const newRef = push(ref(db, 'receipts'));
-                    set(newRef, {
-                        date,
-                        description,
-                        customer,
-                        amount: parseFloat(amount) || 0,
-                        method,
-                        account
-                    });
-                } else {
-                    alert('Please fill out all required fields (Date, Customer, Amount, Account)!');
-                }
-            });
-
-            // Delete record event listeners
-            receiptsTableBody.querySelectorAll('.delete-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    const id = e.currentTarget.getAttribute('data-id');
-                    if (confirm('Are you sure you want to delete this receipt record?')) {
-                        remove(ref(db, `receipts/${id}`));
-                    }
-                });
-            });
-
-            // Enable Double-Click Inline Editing
-            enableInlineEditing();
-        });
-
-        function enableInlineEditing() {
-            const editableCells = receiptsTableBody.querySelectorAll('td[data-field]');
-            editableCells.forEach(cell => {
-                cell.addEventListener('dblclick', function() {
-                    if (cell.querySelector('input, select')) return;
-                    const currentText = cell.textContent.trim();
-                    const field = cell.getAttribute('data-field');
-                    const id = cell.getAttribute('data-id');
-
-                    if (field === 'method') {
-                        cell.innerHTML = `
-                            <select class="form-select form-select-sm inline-edit">
-                                <option value="Cash" ${currentText==='Cash'?'selected':''}>Cash</option>
-                                <option value="Bank" ${currentText==='Bank'?'selected':''}>Bank</option>
-                                <option value="Cheque" ${currentText==='Cheque'?'selected':''}>Cheque</option>
-                            </select>`;
-                    } else if (field === 'customer') {
-                        cell.innerHTML = `
-                            <select class="form-select form-select-sm inline-edit">
-                                ${customersList.map(c => `<option value="${c}" ${c===currentText?'selected':''}>${c}</option>`).join('')}
-                            </select>`;
-                    } else if (field === 'account') {
-                        cell.innerHTML = `
-                            <select class="form-select form-select-sm inline-edit">
-                                ${bankAccountsList.map(acc => `<option value="${acc}" ${acc===currentText?'selected':''}>${acc}</option>`).join('')}
-                            </select>`;
-                    } else if (field === 'date') {
-                        let dbDate = currentText;
-                        const parts = currentText.split('-');
-                        if (parts.length === 3) {
-                            dbDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
-                        }
-                        cell.innerHTML = `<input type="date" class="form-control form-control-sm inline-edit text-center" value="${dbDate}">`;
-                    } else {
-                        const inputType = field === 'amount' ? 'number' : 'text';
-                        cell.innerHTML = `<input type="${inputType}" class="form-control form-control-sm inline-edit" value="${currentText}">`;
-                    }
-
-                    const input = cell.querySelector('.inline-edit');
-                    input.focus();
-
-                    const saveChanges = () => {
-                        const newValue = input.value;
-                        if (newValue !== currentText) {
-                            const updates = {};
-                            updates[field] = field === 'amount' ? (parseFloat(newValue) || 0) : newValue;
-                            update(ref(db, `receipts/${id}`), updates);
-                        } else {
-                            cell.textContent = currentText;
-                        }
-                    };
-
-                    input.addEventListener('blur', saveChanges);
-                    input.addEventListener('keypress', (e) => {
-                        if (e.key === 'Enter') {
-                            input.blur();
-                        }
-                    });
-                });
-            });
-        }
-    </script>
+</script>
 </body>
 </html>
