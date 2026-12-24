@@ -274,123 +274,38 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, onValue, push, update, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id); let DATA=null;
+async function load(){
+  DATA=await loadNodes(['transactions','bank_accounts']);
+  const opts=accountList(DATA.bank_accounts).map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
+  $('inputAccount').innerHTML=opts; if($('receiverSelect'))$('receiverSelect').innerHTML='<option value="">- Transfer to account -</option>'+opts;
+  if($('inputDate'))$('inputDate').value=todayISO();
+  render();
+}
+function render(){
+  const rows=txList(DATA.transactions).filter(t=>(t.scope==='account'||t.scope==='both')&&t.direction==='out');
+  $('paymentTableBody').innerHTML=rows.map((t,i)=>`<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
+   <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(t.receiver||'')}</td>
+   <td class="text-end">${fmt(t.amount)}</td><td>${esc(t.method||'')}</td><td>${esc(t.account||'')}</td>
+   <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
+}
+window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(); } };
+$('addBtn').addEventListener('click',async()=>{
+  const amount=parseFloat($('inputAmount').value)||0, aid=$('inputAccount').value;
+  const toAid=$('receiverSelect')?$('receiverSelect').value:'';
+  if(amount<=0||!aid){alert('Account aur amount lazmi hai');return;}
+  const a=accountList(DATA.bank_accounts).find(x=>x.accountId===aid);
+  const rec={date:$('inputDate').value||todayISO(),type:toAid?'transfer':'payment',scope:'both',direction:'out',
+    amount,accountId:aid,account:a?acctLabel(a):aid,method:$('inputMethod').value,
+    receiver:$('inputReceiver').value||'',description:$('inputDesc').value||'Payment Expense',
+    category:toAid?'Internal Transfer':'Payment',source:'payments_entry',createdAt:new Date().toISOString()};
+  if(toAid){rec.fromAccountId=aid;rec.toAccountId=toAid;}
+  await push(ref(db,'transactions'),rec); load();
+});
+load();
 
-        const db = getDatabase(initializeApp(firebaseConfig));
-        let accountsList = [];
-
-        onValue(ref(db, 'bank_accounts'), (snap) => {
-            accountsList = [];
-            if (snap.val()) Object.keys(snap.val()).forEach(k => accountsList.push(`${snap.val()[k].title} (${snap.val()[k].bankName})`));
-        });
-
-        onValue(ref(db, 'payments'), (snapshot) => {
-            const data = snapshot.val();
-            const tbody = document.getElementById('paymentTableBody');
-            tbody.innerHTML = '';
-
-            if (data) {
-                let index = 1;
-                Object.keys(data).forEach(k => {
-                    const item = data[k];
-                    const amt = parseFloat(item.amount) || 0;
-                    const receiverName = item.receiver || item.customer || '-';
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td class="text-center fw-bold sr-col">${index++}</td>
-                        <td class="text-center editable-cell date-col" data-id="${k}" data-field="date" data-val="${item.date || ''}">${item.date || '-'}</td>
-                        <td class="editable-cell desc-col" data-id="${k}" data-field="description" data-val="${item.description || ''}">${item.description || '-'}</td>
-                        <td class="editable-cell receiver-col" data-id="${k}" data-field="receiver" data-val="${receiverName}">${receiverName}</td>
-                        <td class="text-end text-danger fw-semibold editable-cell amount-col" data-id="${k}" data-field="amount" data-val="${amt}">${amt ? amt.toLocaleString() : '0'}</td>
-                        <td class="text-center editable-cell method-col" data-id="${k}" data-field="method" data-val="${item.method || ''}">${item.method || '-'}</td>
-                        <td class="editable-cell account-col" data-id="${k}" data-field="account" data-val="${item.account || ''}">${item.account || '-'}</td>
-                        <td class="text-center action-col"><button class="btn btn-danger btn-sm py-0 px-2 delete-btn" data-id="${k}"><i class="fa-solid fa-trash"></i></button></td>
-                    `;
-                    tbody.appendChild(tr);
-                });
-            }
-
-            const inputTr = document.createElement('tr');
-            inputTr.className = "table-light";
-            inputTr.innerHTML = `
-                <td class="text-center text-muted fw-bold sr-col">+</td>
-                <td class="date-col"><input type="date" class="form-control form-control-sm" id="inputDate" value="${new Date().toISOString().split('T')[0]}"></td>
-                <td class="desc-col"><input type="text" class="form-control form-control-sm" id="inputDesc" placeholder="Expense / Salary / Rent"></td>
-                <td class="receiver-col">
-                    <div class="input-group input-group-sm">
-                        <input type="text" class="form-control" id="inputReceiver" placeholder="Type or select">
-                        <select class="form-select" id="receiverSelect" style="max-width: 40px; padding: 0 4px;"><option value="" selected disabled></option></select>
-                    </div>
-                </td>
-                <td class="amount-col"><input type="number" class="form-control form-control-sm text-end" id="inputAmount" placeholder="Amount"></td>
-                <td class="method-col"><select class="form-select form-select-sm" id="inputMethod"><option value="Cash">Cash</option><option value="Cheque">Cheque</option><option value="Card">Card</option><option value="Other">Other</option></select></td>
-                <td class="account-col"><select class="form-select form-select-sm" id="inputAccount"><option value="" selected disabled>-- From Account --</option></select></td>
-                <td class="text-center action-col"><button class="btn btn-danger btn-sm py-1 px-2 fw-bold" id="addBtn">Add</button></td>
-            `;
-            tbody.appendChild(inputTr);
-
-            const recSelect = document.getElementById('receiverSelect'), recInput = document.getElementById('inputReceiver'), accSelect = document.getElementById('inputAccount');
-            accountsList.forEach(acc => {
-                recSelect.appendChild(new Option(acc, acc));
-                accSelect.appendChild(new Option(acc, acc));
-            });
-            recSelect.addEventListener('change', (e) => recInput.value = e.target.value);
-
-            document.getElementById('addBtn').addEventListener('click', () => {
-                const date = document.getElementById('inputDate').value;
-                const receiver = recInput.value.trim();
-                const amount = parseFloat(document.getElementById('inputAmount').value) || 0;
-                const method = document.getElementById('inputMethod').value;
-                const account = document.getElementById('inputAccount').value;
-                const description = document.getElementById('inputDesc').value || 'Payment Expense';
-
-                if (!receiver || amount <= 0 || !account) { alert("Baraye karam Receiver, Amount aur Account zaroor enter/select karein!"); return; }
-                push(ref(db, 'payments'), { date, receiver, amount, method, account, description });
-            });
-
-            document.querySelectorAll('.delete-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    if (confirm("Kya aap is payment entry ko delete karna chahte hain?")) remove(ref(db, `payments/${e.currentTarget.getAttribute('data-id')}`));
-                });
-            });
-
-            document.querySelectorAll('.editable-cell').forEach(cell => {
-                cell.addEventListener('dblclick', () => {
-                    if (cell.querySelector('input, select')) return;
-                    const id = cell.getAttribute('data-id'), field = cell.getAttribute('data-field'), currentVal = cell.getAttribute('data-val') || '';
-                    let inputEl = document.createElement('input');
-                    inputEl.className = 'form-control form-control-sm edit-input';
-                    if (field === 'date') inputEl.type = 'date', inputEl.value = currentVal;
-                    else if (field === 'amount') inputEl.type = 'number', inputEl.value = currentVal;
-                    else if (field === 'account' || field === 'method') {
-                        inputEl = document.createElement('select');
-                        inputEl.className = 'form-select form-select-sm edit-input';
-                        let list = field === 'account' ? accountsList : ['Cash', 'Cheque', 'Card', 'Other'];
-                        list.forEach(item => { const opt = new Option(item, item); if (item === currentVal) opt.selected = true; inputEl.appendChild(opt); });
-                    } else inputEl.value = currentVal;
-
-                    cell.innerHTML = ''; cell.appendChild(inputEl); inputEl.focus();
-                    const save = () => {
-                        const newVal = inputEl.value.trim();
-                        if (newVal !== currentVal) update(ref(db, `payments/${id}`), { [field]: field === 'amount' ? (parseFloat(newVal) || 0) : newVal });
-                        else cell.textContent = field === 'amount' ? parseFloat(currentVal).toLocaleString() : currentVal;
-                    };
-                    inputEl.addEventListener('blur', save);
-                    inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') inputEl.blur(); });
-                });
-            });
-        });
-    </script>
+</script>
 </body>
 </html>
