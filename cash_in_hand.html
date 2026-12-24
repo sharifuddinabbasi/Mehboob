@@ -250,7 +250,7 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
     <!-- Header Section -->
     <div class="header-section text-center">
         <div class="container d-flex justify-content-between align-items-center flex-wrap">
-            <h2 class="fw-bold mb-0"><i class="fa-solid fa-wallet text-warning"></i> Cash in Hand Ledger</h2>
+            <h2 class="fw-bold mb-0"><i class="fa-solid fa-wallet text-warning"></i> Cash in Hand / Petty Cash</h2>
             <a href="index.html" class="btn btn-secondary rounded-pill px-4 btn-sm">
                 <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
             </a>
@@ -259,9 +259,15 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <!-- Content Section -->
     <div class="container-fluid my-4 px-3" style="max-width: 1100px;">
+        <div class="alert alert-warning fw-semibold text-center rounded-4">
+            <i class="fa-solid fa-circle-info"></i> View only — no entry here. Cash entry is done in
+            <a href="receipts.html">Receipts Account</a> (cash received) or
+            <a href="payments.html">Payments Ledger</a> (cash paid), selecting the
+            <b>Cash in Hand / Petty Cash</b> account. This page updates automatically.
+        </div>
         <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
             <div class="card-header bg-dark text-white py-3">
-                <h5 class="mb-0"><i class="fa-solid fa-book text-warning"></i> Cash Transactions</h5>
+                <h5 class="mb-0" id="cashTitle"><i class="fa-solid fa-book text-warning"></i> Cash in Hand / Petty Cash Transactions</h5>
             </div>
             
             <div class="table-responsive p-1">
@@ -303,7 +309,9 @@ import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNod
 
 const $=id=>document.getElementById(id);
 (async()=>{ const DATA=await loadNodes(['transactions']);
-  const rows=accountRows(txList(DATA.transactions),'cash'); let bal=0;
+  const txs=txList(DATA.transactions);
+  const rows=accountRows(txs,'cash'); let bal=0;
+  $('cashTitle').textContent='Cash in Hand / Petty Cash — Balance: '+fmtN(accountBalance(txs,'cash'));
   $('cashTableBody').innerHTML=rows.map((t,i)=>{ const d=accountDelta(t,'cash'); bal+=d;
     return `<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
     <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(t.payerName||t.receiver||t.customerName||'')}</td>
