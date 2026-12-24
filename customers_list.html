@@ -260,7 +260,22 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
     <!-- Content Section -->
     <div class="container-fluid my-4 px-3">
         <!-- Table Responsive Container with Horizontal Scroll -->
-        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+                <!-- Date Range Filter -->
+        <div class="card shadow-sm border-0 rounded-4 mb-3 p-2" style="background:linear-gradient(135deg,#122c5e,#0a1f44);border:1px solid rgba(246,196,83,.55)!important;">
+            <div class="d-flex flex-wrap align-items-end gap-2">
+                <div class="flex-fill" style="min-width:130px;">
+                    <label for="filterStartDate" class="form-label fw-bold mb-1" style="color:#f6c453;font-size:13px;">Start Date</label>
+                    <input type="date" id="filterStartDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;">
+                </div>
+                <div class="flex-fill" style="min-width:130px;">
+                    <label for="filterEndDate" class="form-label fw-bold mb-1" style="color:#f6c453;font-size:13px;">End Date</label>
+                    <input type="date" id="filterEndDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;">
+                </div>
+                <button type="button" id="filterUpdateBtn" class="btn btn-sm fw-bold px-4" style="background:linear-gradient(135deg,#f6c453,#d99a1f);color:#0a1f44;border:none;border-radius:50px;height:31px;">Update</button>
+            </div>
+            <div id="filterInfo" class="mt-1" style="color:#ffe9a8;font-size:12px;"></div>
+        </div>
+<div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
             <div class="table-responsive p-0">
                 <table class="table table-bordered table-striped align-middle mb-0" style="min-width: 700px;">
                     <thead class="table-dark">
@@ -346,5 +361,58 @@ $('customerForm').addEventListener('submit',async e=>{ e.preventDefault();
 load();
 
 </script>
+    <!-- Date Range Filter Logic -->
+    <script>
+    (function(){
+        var TBODY_ID = "customerTableBody", DATE_COL = -1;
+        var startEl = document.getElementById('filterStartDate');
+        var endEl = document.getElementById('filterEndDate');
+        var btn = document.getElementById('filterUpdateBtn');
+        var info = document.getElementById('filterInfo');
+        if(!startEl || !endEl || !btn) return;
+        function pad(n){ return (n<10?'0':'')+n; }
+        var now = new Date();
+        var first = new Date(now.getFullYear(), now.getMonth(), 1);
+        var last = new Date(now.getFullYear(), now.getMonth()+1, 0);
+        startEl.value = first.getFullYear()+'-'+pad(first.getMonth()+1)+'-01';
+        endEl.value = last.getFullYear()+'-'+pad(last.getMonth()+1)+'-'+pad(last.getDate());
+        function parseDate(txt){
+            if(!txt) return null;
+            txt = txt.trim();
+            var m = txt.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if(m) return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
+            m = txt.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
+            if(m) return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);
+            return null;
+        }
+        function applyFilter(){
+            var tbody = document.getElementById(TBODY_ID);
+            if(!tbody) return;
+            var s = startEl.value, e = endEl.value;
+            if(DATE_COL < 0){ if(info) info.textContent=''; return; }
+            var shown = 0, total = 0;
+            Array.prototype.forEach.call(tbody.rows, function(row){
+                if(row.cells.length === 1 && row.cells[0].colSpan > 1) return; // loading/empty row
+                if(row.querySelector('#addBtn, #saveNewBtn, #inputDate')){ row.style.display=''; return; } // entry row
+                total++;
+                var cell = row.cells[DATE_COL];
+                var raw = cell ? (cell.getAttribute('data-val') || cell.textContent) : '';
+                var d = parseDate(raw);
+                var show = !d || ((!s || d >= s) && (!e || d <= e));
+                row.style.display = show ? '' : 'none';
+                if(show) shown++;
+            });
+            if(info) info.textContent = total ? ('Showing ' + shown + ' of ' + total + ' records') : '';
+        }
+        btn.addEventListener('click', applyFilter);
+        var tbody = document.getElementById(TBODY_ID);
+        if(tbody && window.MutationObserver){
+            var timer = null;
+            new MutationObserver(function(){ clearTimeout(timer); timer = setTimeout(applyFilter, 60); })
+                .observe(tbody, {childList:true});
+        }
+        applyFilter();
+    })();
+    </script>
 </body>
 </html>
