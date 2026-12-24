@@ -52,7 +52,7 @@ export function accountList(bankAccounts) {
             return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a.title).localeCompare(String(b.title));
         });
 }
-export const acctLabel = a => a.accountId === 'cash' ? 'Cash in Hand' : `${a.title} (${a.bankName})`;
+export const acctLabel = a => a.accountId === 'cash' ? 'Cash in Hand / Petty Cash' : `${a.title} (${a.bankName})`;
 
 export function accountRows(txs, accountId) {
     return txs.filter(t => (t.scope === 'account' || t.scope === 'both') &&
