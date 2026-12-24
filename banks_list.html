@@ -312,85 +312,28 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, push, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id); let DATA=null;
+async function load(){
+  DATA=await loadNodes(['bank_accounts','transactions']);
+  const txs=txList(DATA.transactions);
+  $('bankTableBody').innerHTML=accountList(DATA.bank_accounts).map((a,i)=>`<tr>
+    <td class="text-center">${i+1}</td><td>${esc(a.title)}<br><small>Balance: <b>${fmtN(accountBalance(txs,a.accountId))}</b></small></td>
+    <td>${esc(a.accNo||a.accountNo||'')}</td><td>${esc(a.bankName)}</td>
+    <td class="text-center"><button class="btn btn-sm btn-primary" onclick="editBank('${a.key}')">Edit</button></td></tr>`).join('');
+}
+window.editBank=key=>{ const a=DATA.bank_accounts[key]; if(!a)return;
+  $('bankEditKey').value=key;$('bankTitle').value=a.title||'';$('bankAccNo').value=a.accNo||a.accountNo||'';
+  $('bankName').value=a.bankName||''; if($('bankFormTitle'))$('bankFormTitle').textContent='Edit Bank Account'; window.scrollTo(0,0); };
+$('bankForm').addEventListener('submit',async e=>{ e.preventDefault();
+  const rec={title:$('bankTitle').value.trim(),accNo:$('bankAccNo').value.trim(),bankName:$('bankName').value.trim(),active:true};
+  const key=$('bankEditKey').value;
+  if(key) await update(ref(db,'bank_accounts/'+key),rec);
+  else await push(ref(db,'bank_accounts'),{...rec,accountId:'acct_'+Date.now(),type:'bank'});
+  e.target.reset(); $('bankEditKey').value=''; load(); });
+load();
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-
-        const bankForm = document.getElementById('bankForm');
-        const bankTableBody = document.getElementById('bankTableBody');
-
-        bankForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const editKey = document.getElementById('bankEditKey').value;
-            const title = document.getElementById('bankTitle').value;
-            const accNo = document.getElementById('bankAccNo').value;
-            const bankName = document.getElementById('bankName').value;
-
-            const bankData = { title, accNo, bankName };
-
-            if (editKey === "") {
-                const newRef = push(ref(db, 'bank_accounts'));
-                set(newRef, bankData).then(() => { bankForm.reset(); }).catch((err) => alert(err.message));
-            } else {
-                set(ref(db, 'bank_accounts/' + editKey), bankData).then(() => {
-                    bankForm.reset();
-                    document.getElementById('bankEditKey').value = "";
-                    document.getElementById('bankFormTitle').innerHTML = '<i class="fa-solid fa-circle-plus"></i> Add New Bank Account';
-                    document.getElementById('bankSaveBtn').innerHTML = '<i class="fa-solid fa-save"></i> Save Bank Account';
-                }).catch((err) => alert(err.message));
-            }
-        });
-
-        onValue(ref(db, 'bank_accounts'), (snapshot) => {
-            const data = snapshot.val();
-            bankTableBody.innerHTML = '';
-            if (data) {
-                let index = 1;
-                Object.keys(data).forEach((key) => {
-                    const b = data[key];
-                    bankTableBody.innerHTML += `<tr>
-                        <td class="fw-bold">${index++}</td>
-                        <td class="bank-title-col"><strong>${b.title}</strong></td>
-                        <td style="white-space: nowrap;"><code>${b.accNo}</code></td>
-                        <td class="bank-name-col">${b.bankName}</td>
-                        <td class="text-center" style="white-space: nowrap;">
-                            <div class="d-flex flex-column gap-1">
-                                <button class="btn btn-warning btn-sm text-dark px-2 py-0 fw-semibold" onclick="editBank('${key}', '${b.title}', '${b.accNo}', '${b.bankName}')">Edit</button>
-                                <button class="btn btn-danger btn-sm px-2 py-0 fw-semibold" onclick="deleteBank('${key}')">Del</button>
-                            </div>
-                        </td>
-                    </tr>`;
-                });
-            } else {
-                bankTableBody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-3">No bank accounts found. Add manually below.</td></tr>`;
-            }
-        });
-
-        window.deleteBank = (key) => {
-            if (confirm("Delete this bank account?")) remove(ref(db, 'bank_accounts/' + key));
-        };
-
-        window.editBank = (key, title, accNo, bankName) => {
-            document.getElementById('bankEditKey').value = key;
-            document.getElementById('bankTitle').value = title;
-            document.getElementById('bankAccNo').value = accNo;
-            document.getElementById('bankName').value = bankName;
-            document.getElementById('bankFormTitle').innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Edit Bank Account';
-            document.getElementById('bankSaveBtn').innerHTML = '<i class="fa-solid fa-sync"></i> Update Bank Account';
-            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-        };
-    </script>
+</script>
 </body>
 </html>
