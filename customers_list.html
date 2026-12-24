@@ -10,11 +10,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         body {
-            background-color: #f4f7f6;
+            background-color: #071633;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
         .header-section {
-            background: linear-gradient(135deg, #0f5132, #198754);
+            background: linear-gradient(135deg, #081a3a, #122c5e);
             color: white;
             padding: 20px;
             border-bottom: 5px solid #ffc107;
@@ -220,6 +220,23 @@ body>.container .row>p.text-muted,body .container>.row>p.text-muted{color:#eef3f
 @media(max-width:576px){.header-section h1{font-size:1.4rem;}
  .card-body>div.fs-1{width:64px;height:64px;font-size:1.65rem!important;}
  .table{font-size:.85rem;}}
+</style>
+<style>
+/* FINAL navy override - all inner pages like Payments (2026-12-24) */
+html body{background:radial-gradient(1000px 520px at 85% -120px,rgba(246,211,101,.32),transparent 60%),linear-gradient(165deg,#050f26,#0a1f44 45%,#071633)!important;background-color:#071633!important;color:#eef3ff!important;min-height:100vh;}
+html body .header-section{background:linear-gradient(135deg,#081a3a,#122c5e 60%,#0a1f44)!important;border-bottom:3px solid #d4a017!important;color:#fff!important;}
+html body .header-section h1,html body .header-section h2{color:#fff!important;-webkit-text-fill-color:#fff;}
+html body .card,html body .card-custom{background:#fff!important;color:#14213d!important;border:1.5px solid rgba(212,160,23,.65)!important;border-radius:18px!important;box-shadow:0 16px 38px rgba(0,0,0,.42)!important;overflow:hidden;}
+html body .card-header,html body .card-header.bg-dark,html body .bg-dark{background:linear-gradient(135deg,#122c5e,#0a1f44)!important;color:#ffe9a8!important;border-bottom:2px solid rgba(246,211,101,.7)!important;}
+html body .card-header *{color:#ffe9a8!important;}
+html body .card p,html body .card .text-muted,html body .card small,html body .card label{color:#1d2c4f!important;}
+html body .card h2,html body .card h3,html body .card h4,html body .card h5{color:#0a1f44!important;}
+html body .table{background:#fff!important;color:#14213d!important;}
+html body .table thead th,html body .table-dark th,html body thead.table-dark th,html body .table-secondary th{background:linear-gradient(180deg,#122c5e,#0a1f44)!important;color:#f6d365!important;border-color:rgba(212,160,23,.5)!important;}
+html body .table tbody td{color:#14213d!important;background:#fff;}
+html body .table-striped>tbody>tr:nth-of-type(odd)>*{--bs-table-bg-type:#f6f8fd;background-color:#f6f8fd!important;}
+html body .footer{background:#050f26!important;color:#dbe5f7!important;border-top:2px solid rgba(212,160,23,.6)!important;}
+html body .form-control,html body .form-select{background:#fbfcff!important;color:#101c36!important;border:1.5px solid #c9d4e8!important;}
 </style>
 </head>
 <body>
