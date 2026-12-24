@@ -1,0 +1,112 @@
+// KPS Abuja Accounts - shared data layer (added 2026-12-24)
+// Single source of truth: RTDB node "transactions".
+// scope: "customer" = customer-ledger side, "account" = bank/cash side,
+//        "both" = new entries (one record seen by every view),
+//        "receipt_record" = daybook receipt already present in a bank ledger (no double count)
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, get, set, update, push, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
+    authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
+    databaseURL: "https://khan-petroleum-service-abuja-default-rtdb.firebaseio.com",
+    projectId: "khan-petroleum-service-abuja",
+    storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
+    messagingSenderId: "337162512372",
+    appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
+    measurementId: "G-GVB8XSJNJX"
+};
+const app = initializeApp(firebaseConfig);
+export const db = getDatabase(app);
+export { ref, onValue, get, set, update, push, remove };
+
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const fmt = n => (Number(n) || 0).toLocaleString('en-US', {maximumFractionDigits: 2});
+export const fmtN = n => '₦' + fmt(n);
+export const dateDisp = d => { if (!d) return '-'; const p = String(d).split('-'); return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : d; };
+export const todayISO = () => new Date().toISOString().slice(0, 10);
+
+export async function loadNodes(names) {
+    const out = {};
+    await Promise.all(names.map(async n => {
+        const snap = await get(ref(db, n));
+        out[n] = snap.val() || {};
+    }));
+    return out;
+}
+export function txList(transactions) {
+    return Object.entries(transactions || {}).map(([id, v]) => ({id, ...v}))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id).localeCompare(String(b.id)));
+}
+export function activeCustomers(customers) {
+    return Object.entries(customers || {}).map(([key, v]) => ({key, ...v}))
+        .filter(c => c.active !== false)
+        .sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
+}
+export function accountList(bankAccounts) {
+    const order = ['cash','kps_zenith','kps_uba','mehboob_zenith','mehboob_opay','nnpc_wallet','farid_zenith','farid_uba'];
+    return Object.entries(bankAccounts || {}).map(([key, v]) => ({key, ...v}))
+        .filter(a => a.active !== false)
+        .sort((a, b) => {
+            const ia = order.indexOf(a.accountId), ib = order.indexOf(b.accountId);
+            return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || String(a.title).localeCompare(String(b.title));
+        });
+}
+export const acctLabel = a => a.accountId === 'cash' ? 'Cash in Hand' : `${a.title} (${a.bankName})`;
+
+export function accountRows(txs, accountId) {
+    return txs.filter(t => (t.scope === 'account' || t.scope === 'both') &&
+        (t.accountId === accountId || t.fromAccountId === accountId || t.toAccountId === accountId));
+}
+export function accountDelta(t, accountId) {
+    if (t.type === 'transfer' && t.fromAccountId && t.toAccountId) {
+        if (t.fromAccountId === accountId) return -Number(t.amount || 0);
+        if (t.toAccountId === accountId) return Number(t.amount || 0);
+        return 0;
+    }
+    if (t.accountId !== accountId) return 0;
+    return t.direction === 'in' ? Number(t.amount || 0) : -Number(t.amount || 0);
+}
+export function accountBalance(txs, accountId, uptoDate) {
+    return accountRows(txs, accountId)
+        .filter(t => !uptoDate || (t.date || '') <= uptoDate)
+        .reduce((s, t) => s + accountDelta(t, accountId), 0);
+}
+export function customerRows(txs, code) {
+    return txs.filter(t => (t.scope === 'customer' || t.scope === 'both') && t.customerCode === code);
+}
+export function customerBalance(txs, code, uptoDate) {
+    return customerRows(txs, code)
+        .filter(t => !uptoDate || (t.date || '') <= uptoDate)
+        .reduce((s, t) => s + Number(t.debit || 0) - Number(t.credit || 0), 0);
+}
+export function groupRows(txs, group) {
+    const codes = group.customerCodes || [];
+    return txs.filter(t => (t.scope === 'customer' || t.scope === 'both') &&
+        (codes.includes(t.customerCode) || t.customerCode === 'GROUP:' + (group.id || 'galaxy_nosta')));
+}
+
+// Evidence photos: compressed JPEG data URLs in RTDB "evidence/<txId>/<id>" (Storage not configured)
+export function compressImage(file, maxDim = 1280, quality = 0.72) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            let url = canvas.toDataURL('image/jpeg', quality);
+            if (url.length > 420000) url = canvas.toDataURL('image/jpeg', 0.5);
+            resolve(url);
+        };
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+    });
+}
+export async function saveEvidence(txId, files) {
+    for (const f of files || []) {
+        const dataUrl = await compressImage(f);
+        await push(ref(db, 'evidence/' + txId), {dataUrl, name: f.name, date: todayISO(), size: dataUrl.length});
+    }
+}
