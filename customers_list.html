@@ -292,7 +292,7 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
         </div>
 
         <div class="card shadow-sm border-0 mb-3 p-3 bg-white rounded-4">
-            <h6 class="fw-bold text-success mb-2" id="formTitle"><i class="fa-solid fa-user-plus"></i> Add New Customer</h6>
+            <button type="button" class="entry-toggle-btn" aria-expanded="true" title="Open / Close entry form" style="float:right;background:linear-gradient(135deg,#f6c453,#d4a017);color:#000000;border:none;border-radius:50%;width:38px;height:38px;font-size:20px;font-weight:900;line-height:1;cursor:pointer;">&#9650;</button><h6 class="fw-bold mb-2" id="formTitle" style="color:#0a1f44"><i class="fa-solid fa-user-plus"></i> Add New Customer</h6>
             <form id="customerForm" class="row g-2">
                 <input type="hidden" id="editKey">
                 <div class="col-md-2">
@@ -412,5 +412,5 @@ load();
         applyFilter();
     })();
     </script>
-</body>
+<script>document.querySelectorAll('.entry-toggle-btn').forEach(function(b){b.addEventListener('click',function(){var f=b.closest('.card').querySelector('form');var open=f.style.display!=='none';f.style.display=open?'none':'';b.innerHTML=open?'&#9660;':'&#9650;';b.setAttribute('aria-expanded',String(!open));});});</script></body>
 </html>
