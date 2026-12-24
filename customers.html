@@ -252,7 +252,13 @@ html body .card>h5.fw-bold.text-primary{background:linear-gradient(135deg,#122c5
 html body .card>h5.fw-bold.text-primary i{color:#f6c453!important;-webkit-text-fill-color:#f6c453!important;}
 html body .card label,html body .card .form-label,html body .card p{color:#1d2c4f!important;}
 </style>
-</head>
+<style id="freeze-v1">
+.header-section{position:sticky!important;top:0;z-index:1050}
+.freeze-sticky{position:sticky!important;background:#0a1f44}
+.card:has(>.freeze-sticky){overflow:visible!important}
+.table-responsive{overflow:auto!important;-webkit-overflow-scrolling:touch}
+.table-responsive thead th{position:sticky!important;top:0;z-index:6;background:#122c5e!important;color:#f6c453!important}
+</style></head>
 <body>
 
     <!-- Header Section -->
@@ -414,5 +420,30 @@ load();
         applyFilter();
     })();
     </script>
-</body>
+<script id="freeze-v1-js">
+(function(){
+function setup(){
+ var header=document.querySelector('.header-section');
+ var entryBtn=document.querySelector('.entry-toggle-btn');
+ var entryHeader=entryBtn?entryBtn.closest('.card-header'):null;
+ var dateInput=document.querySelector('#filterStartDate');
+ var dateCard=dateInput?dateInput.closest('.card'):null;
+ var wraps=[].slice.call(document.querySelectorAll('.table-responsive'));
+ var listHeader=null;
+ if(wraps.length){var lc=wraps[0].closest('.card'); if(lc) listHeader=lc.querySelector(':scope > .card-header');}
+ var top=0, z=1049;
+ function stick(el){ if(!el) return; el.classList.add('freeze-sticky'); el.style.top=top+'px'; el.style.zIndex=z--; top+=el.offsetHeight; }
+ if(header){header.style.top='0px'; top=header.offsetHeight;}
+ stick(entryHeader);
+ if(dateCard){dateCard.style.marginBottom='8px'; stick(dateCard);}
+ stick(listHeader);
+ var avail=Math.max(200, window.innerHeight-top-14);
+ wraps.forEach(function(w,i){ w.style.maxHeight=(i===0?avail:Math.max(200,Math.floor(window.innerHeight*0.55)))+'px'; });
+}
+window.addEventListener('load',setup);
+window.addEventListener('resize',setup);
+document.addEventListener('click',function(e){ if(e.target.closest('.entry-toggle-btn')) setTimeout(setup,60); });
+setTimeout(setup,300);
+})();
+</script></body>
 </html>
