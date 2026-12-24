@@ -284,36 +284,12 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
         
         
         <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
-            <div class="card-header bg-dark text-white py-3"><h5 class="mb-0"><i class="fa-solid fa-pen-to-square text-warning"></i> New Entry (Daily Ledger)</h5></div>
+            <div class="card-header bg-dark text-white py-3"><h5 class="mb-0"><i class="fa-solid fa-wand-magic-sparkles text-warning"></i> Automatic Ledger — No Entry Here</h5></div>
             <div class="card-body">
-              <div class="row g-2">
-                <div class="col-md-2"><label class="form-label">Date</label><input type="date" id="eDate" class="form-control"></div>
-                <div class="col-md-2"><label class="form-label">Type</label>
-                  <select id="eType" class="form-select">
-                    <option value="sale">Sale (Diesel)</option><option value="receipt">Receipt (Customer Payment)</option>
-                    <option value="payment">Payment</option><option value="expense">Expense</option>
-                    <option value="purchase">Purchase (Diesel)</option><option value="transfer">Transfer (Account to Account)</option>
-                  </select></div>
-                <div class="col-md-4"><label class="form-label">Customer</label><select id="eCustomer" class="form-select"></select></div>
-                <div class="col-md-2"><label class="form-label">Site / Location</label>
-                  <select id="eSite" class="form-select"><option value="">-</option><option>Ice Cream Factory</option><option>Nosta Café</option><option>Panino House</option><option>Nairobi House</option><option>Dakala House</option><option>Ali New House</option></select></div>
-                <div class="col-md-2"><label class="form-label">Invoice No.</label><input id="eInvoice" class="form-control" placeholder="INV-"></div>
-                <div class="col-md-3"><label class="form-label">Account</label><select id="eAccount" class="form-select"></select></div>
-                <div class="col-md-3" id="toAccountWrap" style="display:none"><label class="form-label">To Account</label><select id="eToAccount" class="form-select"></select></div>
-                <div class="col-md-2"><label class="form-label">Method</label>
-                  <select id="eMethod" class="form-select"><option>Bank Transfer</option><option>Cash</option><option>Card</option><option>Cheque</option><option>Online</option><option>Other</option></select></div>
-                <div class="col-md-2"><label class="form-label">Amount (₦)</label><input type="number" id="eAmount" class="form-control" min="0" step="any"></div>
-                <div class="col-md-3"><label class="form-label">Payer / Receiver Name (bank statement name)</label><input id="eParty" class="form-control" placeholder="Name as in bank statement"></div>
-                <div class="col-md-6"><label class="form-label">Description</label><input id="eDesc" class="form-control" placeholder="Diesel Supply 500 Liters / Payment received..."></div>
-                <div class="col-md-3"><label class="form-label">Evidence Photo(s)</label><input type="file" id="eEvidence" class="form-control" accept="image/*" multiple></div>
-                <div class="col-md-3 d-flex align-items-end"><button id="eSave" class="btn btn-warning fw-bold w-100">Save Entry</button></div>
-              </div>
-              <div id="splitWrap" class="row g-2 mt-1" style="display:none">
-                <div class="col-12"><b>Combined group payment split (optional):</b> enter split amounts, or leave blank to save as one combined group entry.</div>
-                <div class="col-md-3"><label class="form-label">Ice Cream Factory / Nosta (CU007) ₦</label><input type="number" id="splitCU007" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Panino House (CU024) ₦</label><input type="number" id="splitCU024" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Nosta Coffee (CU028) ₦</label><input type="number" id="splitCU028" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Nairobi House (CU029) ₦</label><input type="number" id="splitCU029" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Dakala House (CU044) ₦</label><input type="number" id="splitCU044" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Ali New House (CU060) ₦</label><input type="number" id="splitCU060" class="form-control" min="0" step="any"></div>
-              </div>
-              <div id="eMsg" class="mt-2 fw-bold"></div>
-              <small>One entry here updates the customer ledger, bank ledger, cash book and expenses automatically. Payer name is saved as an alias of the customer.</small>
+              <p class="mb-2 fw-bold">This Daily Ledger is built automatically. Entry is done in only two places:</p>
+              <p class="mb-3">Sale and customer payments (money in) go in <b>Receipts Account</b>. Payments, expenses, diesel purchase and account transfers (money out) go in <b>Payments Ledger</b>. Every entry there updates this page, the customer ledger, bank ledger, cash book and summary automatically.</p>
+              <a href="receipts.html" class="btn btn-success px-4 me-2"><i class="fa-solid fa-file-invoice-dollar"></i> Open Receipts (Entry)</a>
+              <a href="payments.html" class="btn btn-danger px-4"><i class="fa-solid fa-money-bill-transfer"></i> Open Payments (Entry)</a>
             </div>
         </div>
 
@@ -365,15 +341,6 @@ const $=id=>document.getElementById(id);
 let DATA=null;
 async function load(){
   DATA=await loadNodes(['transactions','customers','bank_accounts','customer_groups']);
-  const custs=activeCustomers(DATA.customers);
-  $('eCustomer').innerHTML='<option value="">- No Customer -</option>'+
-    '<option value="GROUP:ice_cream_factory">★ COMBINED GROUP: Ice Cream Factory (Ali bhai) — 6 Ledgers</option>'+
-    custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)}</option>`).join('');
-  const accts=accountList(DATA.bank_accounts);
-  const opts=accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
-  $('eAccount').innerHTML='<option value="">- No Account (credit sale) -</option>'+opts;
-  $('eToAccount').innerHTML=opts;
-  $('eDate').value=todayISO();
   render();
 }
 function render(){
@@ -393,66 +360,6 @@ function render(){
   });
   $('ledgerTableBody').innerHTML=html.join('')||'<tr><td colspan="8" class="text-center py-3">No records found.</td></tr>';
 }
-function syncForm(){
-  const type=$('eType').value;
-  $('toAccountWrap').style.display=type==='transfer'?'':'none';
-  $('splitWrap').style.display=$('eCustomer').value==='GROUP:ice_cream_factory'?'':'none';
-}
-$('eType').addEventListener('change',syncForm);
-$('eCustomer').addEventListener('change',syncForm);
-$('eSave').addEventListener('click',async()=>{
-  const msg=$('eMsg'); msg.textContent='Saving...';
-  try{
-    const type=$('eType').value, amount=parseFloat($('eAmount').value)||0;
-    const custCode=$('eCustomer').value, accountId=$('eAccount').value;
-    if(amount<=0) throw new Error('Amount enter karein');
-    if((type==='sale'||type==='receipt')&&!custCode) throw new Error('Customer select karein');
-    if(type!=='sale'&&!accountId) throw new Error('Account select karein');
-    const custs=activeCustomers(DATA.customers);
-    const custName=code=>(custs.find(c=>c.code===code)||{}).name||code;
-    const accts=accountList(DATA.bank_accounts);
-    const acct=accts.find(a=>a.accountId===accountId);
-    const base={date:$('eDate').value||todayISO(),type,scope:'both',amount,
-      description:$('eDesc').value||type,invoice:$('eInvoice').value||null,site:$('eSite').value||null,
-      method:$('eMethod').value,accountId:accountId||null,account:acct?acctLabel(acct):null,
-      source:'daily_ledger_entry',createdAt:new Date().toISOString()};
-    if(type==='sale'){base.debit=amount;base.credit=0;base.direction=accountId?'in':null;}
-    if(type==='receipt'){base.debit=0;base.credit=amount;base.direction='in';base.payerName=$('eParty').value||null;base.category='Customer Receipt';}
-    if(['payment','expense','purchase'].includes(type)){base.direction='out';base.receiver=$('eParty').value||null;
-      base.category=type==='expense'?'General Expense':type==='purchase'?'Diesel Purchase':'Payment';}
-    if(type==='transfer'){base.fromAccountId=accountId;base.toAccountId=$('eToAccount').value;base.direction='out';base.category='Internal Transfer';}
-    // allocations (group split or single)
-    let allocs=[{code:custCode,amount}];
-    if(custCode==='GROUP:ice_cream_factory'){
-      const codes=['CU007','CU024','CU028','CU029','CU044','CU060'];
-      const splits=codes.map(code=>({code,amount:parseFloat($('split'+code).value)||0})).filter(a=>a.amount>0);
-      const splitTotal=splits.reduce((sum,a)=>sum+a.amount,0);
-      if(splitTotal>0){
-        if(Math.abs(splitTotal-amount)>0.01) throw new Error('Split total amount ke barabar hona chahiye');
-        allocs=splits;
-      }
-    }
-    const ids=[];
-    for(const a of allocs){
-      const rec={...base,amount:a.amount};
-      if(a.code){rec.customerCode=a.code;rec.customerName=a.code.startsWith('GROUP:')?'Ice Cream Factory (Ali bhai) — Combined Group':custName(a.code);
-        if(type==='sale')rec.debit=a.amount; if(type==='receipt')rec.credit=a.amount;
-        if(['CU007','CU024','CU028','CU029','CU044','CU060'].includes(a.code)||a.code.startsWith('GROUP:'))rec.groupId='ice_cream_factory';}
-      const r=await push(ref(db,'transactions'),rec); ids.push(r.key);
-      // payer alias
-      if(type==='receipt'&&base.payerName&&a.code&&!a.code.startsWith('GROUP:')){
-        const c=custs.find(x=>x.code===a.code);
-        if(c){const aliases=new Set(c.payerAliases||[]); if(!aliases.has(base.payerName)){aliases.add(base.payerName);
-          await update(ref(db,'customers/'+c.key),{payerAliases:[...aliases]});}}
-      }
-    }
-    const files=$('eEvidence').files;
-    if(files&&files.length) await saveEvidence(ids[0],files);
-    msg.textContent='✓ Entry save ho gayi. Customer ledger, bank/cash aur summary update ho gaye.';
-    $('eAmount').value='';$('eDesc').value='';$('eParty').value='';$('eEvidence').value='';
-    await load();
-  }catch(e){ msg.textContent='Error: '+e.message; }
-});
 load();
 
 </script>
