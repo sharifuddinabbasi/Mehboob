@@ -292,7 +292,7 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
             <div class="col-md-3" id="monthWrap" style="display:none"><label class="form-label">Month</label><input type="month" id="sMonth" class="form-control"></div>
             <div class="col-md-2"><button id="sShow" class="btn btn-warning fw-bold w-100">Show Summary</button></div>
             <div class="col-md-2"><button id="sWhats" class="btn btn-success fw-bold w-100">WhatsApp Share</button></div>
-            <div class="col-md-2"><button onclick="window.print()" class="btn btn-secondary fw-bold w-100">Print / PDF</button></div>
+            <div class="col-md-2"><button id="sPdf" class="btn btn-secondary fw-bold w-100">PDF</button></div>
           </div>
           <div id="sOut" class="mt-3">Loading...</div>
           <h5 class="mt-4">Evidence Photos (this period)</h5>
@@ -320,7 +320,9 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- Firebase SDK & App Logic -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<!-- Firebase SDK & App Logic -->
     <script type="module">
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
@@ -354,7 +356,7 @@ function render(){
     `Receipts: ${fmtN(receipts)}`,`Payments: ${fmtN(payments)}`,`Expenses: ${fmtN(expenses)}`,
     `Customer Outstanding: ${fmtN(outstanding)}`];
   accts.forEach(a=>lines.push(`${acctLabel(a)}: ${fmtN(accountBalance(txs,a.accountId,p.to))}`));
-  lastText=lines.join(String.fromCharCode(10));
+  lastText=lines.join(String.fromCharCode(10));window.__kpsSummaryText=lastText;window.__kpsSummaryLabel=p.label;
   $('sOut').innerHTML=`<div class="row g-2 text-center">
     ${[['Sale',sale],['Purchase',purchase],['Receipts',receipts],['Payments',payments],['Expenses',expenses],['Outstanding',outstanding]]
       .map(([k,v])=>`<div class="col-md-2 col-6"><div class="border rounded-3 p-2"><small>${k}</small><div class="fw-bold">${fmtN(v)}</div></div></div>`).join('')}
@@ -381,10 +383,70 @@ function renderOther(){
 $('sMode').addEventListener('change',()=>{const m=$('sMode').value==='monthly';
   $('dayWrap').style.display=m?'none':'';$('monthWrap').style.display=m?'':'none';render();});
 $('sShow').addEventListener('click',render);
-$('sWhats').addEventListener('click',()=>{render();
-  window.open('https://wa.me/?text='+encodeURIComponent(lastText),'_blank');});
+window.__kpsRenderSummary=render;
 load();
 
+</script>
+
+<script>
+(function(){
+  function summaryCanvas(){
+    if(window.__kpsRenderSummary) window.__kpsRenderSummary();
+    var text=window.__kpsSummaryText||'KPS Abuja Summary';
+    var lines=text.split('\n');
+    var W=1080,rowH=74,headH=170,footH=80;
+    var H=headH+lines.length*rowH+footH;
+    var c=document.createElement('canvas');c.width=W;c.height=H;
+    var x=c.getContext('2d');
+    x.fillStyle='#ffffff';x.fillRect(0,0,W,H);
+    x.fillStyle='#0a1f44';x.fillRect(0,0,W,headH);
+    x.fillStyle='#f6c453';x.fillRect(0,headH-8,W,8);
+    x.textAlign='center';x.fillStyle='#f6c453';
+    x.font='bold 52px Arial,sans-serif';
+    x.fillText('KHAN PETROLEUM SERVICES',W/2,72);
+    x.fillStyle='#ffffff';x.font='bold 40px Arial,sans-serif';
+    x.fillText(lines[0]||'Summary',W/2,132);
+    x.font='36px Arial,sans-serif';
+    for(var i=1;i<lines.length;i++){
+      var y=headH+(i-1)*rowH;
+      x.fillStyle=i%2?'#f4f6fb':'#ffffff';x.fillRect(0,y,W,rowH);
+      var parts=lines[i].split(': ');
+      x.fillStyle='#0a1f44';x.textAlign='left';x.font='bold 34px Arial,sans-serif';
+      x.fillText(parts[0],48,y+48,W*0.62);
+      x.textAlign='right';x.font='bold 38px Arial,sans-serif';
+      x.fillText(parts.slice(1).join(': '),W-48,y+48,W*0.34);
+    }
+    x.fillStyle='#0a1f44';x.fillRect(0,H-footH,W,footH);
+    x.fillStyle='#f6c453';x.textAlign='center';x.font='30px Arial,sans-serif';
+    x.fillText('Khan Petroleum Services Limited — Abuja',W/2,H-32);
+    return c;
+  }
+  function fileName(ext){return 'KPS-Summary-'+(window.__kpsSummaryLabel||'summary').replace(/[^A-Za-z0-9-]/g,'-')+'.'+ext;}
+  function download(url,name){var a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+  document.getElementById('sWhats').addEventListener('click',function(){
+    var c=summaryCanvas();
+    c.toBlob(async function(blob){
+      var file=new File([blob],fileName('png'),{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        try{await navigator.share({files:[file],title:'KPS Abuja Summary',text:window.__kpsSummaryText||''});return;}
+        catch(e){if(e&&e.name==='AbortError')return;}
+      }
+      download(URL.createObjectURL(blob),fileName('png'));
+      window.open('https://wa.me/?text='+encodeURIComponent(window.__kpsSummaryText||''),'_blank');
+      alert('Summary image download ho gayi hai. WhatsApp mein ye image attach karke bhej dein.');
+    },'image/png');
+  });
+  document.getElementById('sPdf').addEventListener('click',function(){
+    var c=summaryCanvas();
+    try{
+      var jsPDF=window.jspdf&&window.jspdf.jsPDF;
+      if(!jsPDF) throw new Error('no jspdf');
+      var pdf=new jsPDF({unit:'px',format:[c.width,c.height],orientation:c.width>c.height?'landscape':'portrait'});
+      pdf.addImage(c.toDataURL('image/png'),'PNG',0,0,c.width,c.height);
+      pdf.save(fileName('pdf'));
+    }catch(e){window.print();}
+  });
+})();
 </script>
 </body>
 </html>
