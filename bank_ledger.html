@@ -274,24 +274,13 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
             <div class="mb-0">
                 <label for="bankDropdown" class="form-label fw-semibold text-muted">Choose a bank account from the list to view details:</label>
                 <select class="form-select form-select-lg" id="bankDropdown">
-                    <option value="" selected disabled>Select Bank Account</option>
+                    <option value="" selected disabled>-- Select Bank Account --</option>
                 </select>
             </div>
         </div>
 
         <!-- Bank Transactions Table Section -->
-                <!-- Date Range Filter -->
-        <div class="card shadow-sm border-0 rounded-4 mb-3 p-2" style="background:linear-gradient(135deg,#122c5e,#0a1f44);border:1px solid rgba(246,196,83,.55)!important;">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;">
-                <span style="color:#f6c453;font-weight:700;font-size:12px;white-space:nowrap;">Select date</span>
-                <label for="filterStartDate" style="color:#ffffff;font-weight:700;font-size:12px;white-space:nowrap;margin:0;">From:</label>
-                <input type="date" id="filterStartDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;flex:1 1 0;min-width:0;padding:2px 3px;font-size:11px;">
-                <label for="filterEndDate" style="color:#ffffff;font-weight:700;font-size:12px;white-space:nowrap;margin:0;">To:</label>
-                <input type="date" id="filterEndDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;flex:1 1 0;min-width:0;padding:2px 3px;font-size:11px;">
-            </div>
-            <div id="filterInfo" class="mt-1" style="color:#ffe9a8;font-size:12px;"></div>
-        </div>
-<div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4" id="ledgerSection">
+        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4" id="ledgerSection">
             <div class="card-header bg-dark text-white py-3">
                 <h5 class="mb-0 text-truncate" id="selectedBankTitle"><i class="fa-solid fa-book text-warning"></i> Bank Transactions</h5>
             </div>
@@ -330,14 +319,15 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
 
     <!-- Firebase SDK & Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,partyForAccount} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 async function load(){
   DATA=await loadNodes(['transactions','bank_accounts']);
   const accts=accountList(DATA.bank_accounts);
-  $('bankDropdown').innerHTML='<option value="">Select Bank Account</option>'+
+  $('bankDropdown').innerHTML='<option value="">-- Select Bank Account --</option>'+
     accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}${a.accNo?' — '+esc(a.accNo):''}</option>`).join('');
+  $('bankDropdown').value='kps_zenith';
   $('bankDropdown').addEventListener('change',render); render();
 }
 function render(){
@@ -350,7 +340,7 @@ function render(){
   $('selectedBankTitle').textContent=(acct?acctLabel(acct):'Bank Ledger')+' — Balance: '+fmtN(accountBalance(txs,aid));
   $('bankTableBody').innerHTML=rows.map((t,i)=>{ const d=accountDelta(t,aid); bal+=d;
     return `<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
-    <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(t.payerName||t.receiver||t.customerName||'')}</td>
+    <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(partyForAccount(t,aid,DATA.bank_accounts))}</td>
     <td class="text-end">${d>0?fmt(d):''}</td><td class="text-end">${d<0?fmt(-d):''}</td>
     <td class="text-end fw-bold">${fmt(bal)}</td></tr>`;}).join('')
     ||'<tr><td colspan="7" class="text-center py-3">No records.</td></tr>';
@@ -358,60 +348,5 @@ function render(){
 load();
 
 </script>
-    <!-- Date Range Filter Logic -->
-    <script>
-    (function(){
-        var TBODY_ID = "bankTableBody", DATE_COL = 1;
-        var startEl = document.getElementById('filterStartDate');
-        var endEl = document.getElementById('filterEndDate');
-        var info = document.getElementById('filterInfo');
-        if(!startEl || !endEl) return;
-        function pad(n){ return (n<10?'0':'')+n; }
-        var now = new Date();
-        var first = new Date(now.getFullYear(), now.getMonth(), 1);
-        var last = new Date(now.getFullYear(), now.getMonth()+1, 0);
-        startEl.value = first.getFullYear()+'-'+pad(first.getMonth()+1)+'-01';
-        endEl.value = last.getFullYear()+'-'+pad(last.getMonth()+1)+'-'+pad(last.getDate());
-        function parseDate(txt){
-            if(!txt) return null;
-            txt = txt.trim();
-            var m = txt.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
-            if(m) return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
-            m = txt.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
-            if(m) return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);
-            return null;
-        }
-        function applyFilter(){
-            var tbody = document.getElementById(TBODY_ID);
-            if(!tbody) return;
-            var s = startEl.value, e = endEl.value;
-            if(DATE_COL < 0){ if(info) info.textContent=''; return; }
-            var shown = 0, total = 0;
-            Array.prototype.forEach.call(tbody.rows, function(row){
-                if(row.cells.length === 1 && row.cells[0].colSpan > 1) return; // loading/empty row
-                if(row.querySelector('#addBtn, #saveNewBtn, #inputDate')){ row.style.display=''; return; } // entry row
-                total++;
-                var cell = row.cells[DATE_COL];
-                var raw = cell ? (cell.getAttribute('data-val') || cell.textContent) : '';
-                var d = parseDate(raw);
-                var show = !d || ((!s || d >= s) && (!e || d <= e));
-                row.style.display = show ? '' : 'none';
-                if(show) shown++;
-            });
-            if(info) info.textContent = total ? ('Showing ' + shown + ' of ' + total + ' records') : '';
-        }
-        startEl.addEventListener('change', applyFilter);
-        startEl.addEventListener('input', applyFilter);
-        endEl.addEventListener('change', applyFilter);
-        endEl.addEventListener('input', applyFilter);
-        var tbody = document.getElementById(TBODY_ID);
-        if(tbody && window.MutationObserver){
-            var timer = null;
-            new MutationObserver(function(){ clearTimeout(timer); timer = setTimeout(applyFilter, 60); })
-                .observe(tbody, {childList:true});
-        }
-        applyFilter();
-    })();
-    </script>
 </body>
 </html>
