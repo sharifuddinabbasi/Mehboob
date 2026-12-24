@@ -243,6 +243,33 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
     <!-- Container Width (950px) -->
     <div class="container-fluid my-4 px-3" style="max-width: 950px;">
         <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+            <div class="card-header bg-dark text-white py-3"><h5 class="mb-0"><i class="fa-solid fa-pen-to-square text-warning"></i> New Entry — Payment / Expense / Purchase / Transfer (Money Out)</h5></div>
+            <div class="card-body">
+              <div class="row g-2">
+                <div class="col-md-2"><label class="form-label">Date</label><input type="date" id="pDate" class="form-control"></div>
+                <div class="col-md-3"><label class="form-label">Type</label>
+                  <select id="pType" class="form-select">
+                    <option value="payment">Payment</option>
+                    <option value="expense">Expense</option>
+                    <option value="purchase">Purchase (Diesel)</option>
+                    <option value="transfer">Internal Transfer (Account to Account)</option>
+                  </select></div>
+                <div class="col-md-3"><label class="form-label">Account (money out from)</label><select id="pAccount" class="form-select"></select></div>
+                <div class="col-md-3" id="pToAccountWrap" style="display:none"><label class="form-label">To Account</label><select id="pToAccount" class="form-select"></select></div>
+                <div class="col-md-2"><label class="form-label">Method</label>
+                  <select id="pMethod" class="form-select"><option>Bank Transfer</option><option>Cash</option><option>Card</option><option>Cheque</option><option>Online</option><option>Other</option></select></div>
+                <div class="col-md-2"><label class="form-label">Amount (₦)</label><input type="number" id="pAmount" class="form-control" min="0" step="any"></div>
+                <div class="col-md-3"><label class="form-label">Receiver Name</label><input id="pReceiver" class="form-control" placeholder="Who received the money"></div>
+                <div class="col-md-6"><label class="form-label">Description</label><input id="pDesc" class="form-control" placeholder="Diesel purchase / expense details..."></div>
+                <div class="col-md-3"><label class="form-label">Evidence Photo(s)</label><input type="file" id="pEvidence" class="form-control" accept="image/*" multiple></div>
+                <div class="col-md-3 d-flex align-items-end"><button id="pSave" class="btn btn-danger fw-bold w-100">Save Entry</button></div>
+              </div>
+              <div id="pMsg" class="mt-2 fw-bold"></div>
+              <small>One entry here updates the daily ledger, bank ledger, cash book, expenses and summary automatically.</small>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">
                 <h5 class="mb-0"><i class="fa-solid fa-book-open text-warning"></i> Payments List & Entry</h5>
                 <span class="badge bg-warning text-dark"><i class="fa-solid fa-hand-pointer"></i> Double-click any cell to edit & auto-save</span>
@@ -280,8 +307,8 @@ const $=id=>document.getElementById(id); let DATA=null;
 async function load(){
   DATA=await loadNodes(['transactions','bank_accounts']);
   const opts=accountList(DATA.bank_accounts).map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
-  $('inputAccount').innerHTML=opts; if($('receiverSelect'))$('receiverSelect').innerHTML='<option value="">- Transfer to account -</option>'+opts;
-  if($('inputDate'))$('inputDate').value=todayISO();
+  $('pAccount').innerHTML=opts; $('pToAccount').innerHTML=opts;
+  $('pDate').value=todayISO();
   render();
 }
 function render(){
@@ -292,17 +319,30 @@ function render(){
    <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
 }
 window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(); } };
-$('addBtn').addEventListener('click',async()=>{
-  const amount=parseFloat($('inputAmount').value)||0, aid=$('inputAccount').value;
-  const toAid=$('receiverSelect')?$('receiverSelect').value:'';
-  if(amount<=0||!aid){alert('Account aur amount lazmi hai');return;}
-  const a=accountList(DATA.bank_accounts).find(x=>x.accountId===aid);
-  const rec={date:$('inputDate').value||todayISO(),type:toAid?'transfer':'payment',scope:'both',direction:'out',
-    amount,accountId:aid,account:a?acctLabel(a):aid,method:$('inputMethod').value,
-    receiver:$('inputReceiver').value||'',description:$('inputDesc').value||'Payment Expense',
-    category:toAid?'Internal Transfer':'Payment',source:'payments_entry',createdAt:new Date().toISOString()};
-  if(toAid){rec.fromAccountId=aid;rec.toAccountId=toAid;}
-  await push(ref(db,'transactions'),rec); load();
+function syncForm(){ $('pToAccountWrap').style.display=$('pType').value==='transfer'?'':'none'; }
+$('pType').addEventListener('change',syncForm);
+$('pSave').addEventListener('click',async()=>{
+  const msg=$('pMsg'); msg.textContent='Saving...';
+  try{
+    const type=$('pType').value, amount=parseFloat($('pAmount').value)||0, accountId=$('pAccount').value;
+    if(amount<=0) throw new Error('Amount enter karein');
+    if(!accountId) throw new Error('Account select karein');
+    if(type==='transfer'&&$('pToAccount').value===accountId) throw new Error('To Account alag select karein');
+    const acct=accountList(DATA.bank_accounts).find(a=>a.accountId===accountId);
+    const rec={date:$('pDate').value||todayISO(),type,scope:'both',direction:'out',amount,
+      accountId,account:acct?acctLabel(acct):accountId,method:$('pMethod').value,
+      receiver:$('pReceiver').value||null,
+      description:$('pDesc').value||type,
+      category:type==='expense'?'General Expense':type==='purchase'?'Diesel Purchase':type==='transfer'?'Internal Transfer':'Payment',
+      source:'payments_entry',createdAt:new Date().toISOString()};
+    if(type==='transfer'){rec.fromAccountId=accountId;rec.toAccountId=$('pToAccount').value;}
+    const r=await push(ref(db,'transactions'),rec);
+    const files=$('pEvidence').files;
+    if(files&&files.length) await saveEvidence(r.key,files);
+    msg.textContent='✓ Entry save ho gayi. Daily ledger, bank/cash aur summary update ho gaye.';
+    $('pAmount').value='';$('pDesc').value='';$('pReceiver').value='';$('pEvidence').value='';
+    await load();
+  }catch(e){ msg.textContent='Error: '+e.message; }
 });
 load();
 
