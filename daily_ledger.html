@@ -387,15 +387,19 @@ load();
  var s=document.getElementById('filterStartDate'),e=document.getElementById('filterEndDate');
  if(!s||!e)return;
  function pad(n){return(n<10?'0':'')+n;}
- var now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1),last=new Date(now.getFullYear(),now.getMonth()+1,0);
- s.value=first.getFullYear()+'-'+pad(first.getMonth()+1)+'-01';
- e.value=last.getFullYear()+'-'+pad(last.getMonth()+1)+'-'+pad(last.getDate());
+ function setDefaultMonth(){
+  var now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1),last=new Date(now.getFullYear(),now.getMonth()+1,0);
+  s.value=first.getFullYear()+'-'+pad(first.getMonth()+1)+'-01';
+  e.value=last.getFullYear()+'-'+pad(last.getMonth()+1)+'-'+pad(last.getDate());
+ }
+ setDefaultMonth();
  function parseDate(t){if(!t)return null;t=t.trim();var m=t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);m=t.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);if(m)return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);return null;}
- function apply(){var tb=document.getElementById(TBODY_ID);if(!tb)return;Array.prototype.forEach.call(tb.rows,function(r){if(r.cells.length===1&&r.cells[0].colSpan>1)return;if(r.querySelector('#addBtn,#saveNewBtn,#inputDate')){r.style.display='';return;}var c=r.cells[DATE_COL];var d=parseDate(c?(c.getAttribute('data-val')||c.textContent):'');var show=!d||((!s.value||d>=s.value)&&(!e.value||d<=e.value));r.style.display=show?'':'none';});}
+ function apply(){var tb=document.getElementById(TBODY_ID);if(!tb)return;Array.prototype.forEach.call(tb.rows,function(r){if(r.cells.length===1&&r.cells[0].colSpan>1)return;if(r.querySelector('#addBtn,#saveNewBtn,#inputDate')){r.style.display='';return;}var c=DATE_COL>=0?r.cells[DATE_COL]:null;var d=parseDate(c?(c.getAttribute('data-val')||c.textContent):'');var show=!d||((!s.value||d>=s.value)&&(!e.value||d<=e.value));r.style.display=show?'':'none';});}
  ['change','input'].forEach(function(ev){s.addEventListener(ev,apply);e.addEventListener(ev,apply);});
  var tb=document.getElementById(TBODY_ID);
  if(tb&&window.MutationObserver){var t=null;new MutationObserver(function(){clearTimeout(t);t=setTimeout(apply,60);}).observe(tb,{childList:true});}
  apply();
+ window.addEventListener('load',function(){if(!s.value||!e.value)setDefaultMonth();apply();});
 })();
 </script>
 <script id="freeze-v1-js">
