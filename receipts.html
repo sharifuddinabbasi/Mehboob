@@ -339,7 +339,7 @@ $('saveNewBtn').addEventListener('click',async()=>{
     amount,debit:0,credit:amount,customerCode:code,customerName:c?c.name:code,accountId:aid,account:a?acctLabel(a):aid,
     method:$('newMethod').value,description:$('newDesc').value||'Payment received from customer',
     category:'Customer Receipt',source:'receipts_entry',createdAt:new Date().toISOString(),
-    groupId:['CU006','CU007'].includes(code)?'galaxy_nosta':null});
+    groupId:['CU007','CU024','CU028','CU029','CU044','CU060'].includes(code)?'ice_cream_factory':null});
   load();
 });
 load();
