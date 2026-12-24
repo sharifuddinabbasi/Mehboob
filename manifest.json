@@ -3,8 +3,8 @@
   "short_name": "KPS Nigeria",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#f4f7f6",
-  "theme_color": "#198754",
+  "background_color": "#071633",
+  "theme_color": "#0a1f44",
   "icons": [
     {
       "src": "icon.png",
