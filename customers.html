@@ -280,7 +280,7 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
         </div>
 
         <!-- Customer Ledger Table Section -->
-        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4 hidden-section" id="ledgerSection">
+        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4" id="ledgerSection">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
                 <h5 class="mb-0 text-truncate" id="selectedCustomerTitle"><i class="fa-solid fa-book text-warning"></i> Customer Transactions</h5>
             </div>
@@ -328,9 +328,10 @@ async function load(){
   $('customerDropdown').innerHTML='<option value="">- Select Customer -</option>'+
    '<option value="GROUP:ice_cream_factory">★ COMBINED GROUP: Ice Cream Factory (Ali bhai) — 6 Ledgers</option>'+
    custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)} — Outstanding ${fmtN(c.outstanding||0)}</option>`).join('');
-  $('customerDropdown').addEventListener('change',render);
+  $('customerDropdown').addEventListener('change',render); render();
 }
 function render(){
+  $('ledgerSection').classList.remove('hidden-section');
   const sel=$('customerDropdown').value; const txs=txList(DATA.transactions);
   let rows=[],title='';
   if(sel==='GROUP:ice_cream_factory'){ rows=groupRows(txs,{id:'ice_cream_factory',customerCodes:['CU007','CU024','CU028','CU029','CU044','CU060']});
