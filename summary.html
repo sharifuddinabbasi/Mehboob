@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily / Monthly Summary - Khan Petroleum Services Limited</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #071633;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .header-section {
+            background: linear-gradient(135deg, #081a3a, #122c5e);
+            color: white;
+            padding: 20px;
+            border-bottom: 5px solid #ffc107;
+        }
+        .table-responsive {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        table th, table td {
+            font-size: 12px !important;
+            vertical-align: middle !important;
+            padding: 6px 4px !important;
+        }
+        .sr-col { width: 5% !important; text-align: center; }
+        .date-col { width: 8% !important; white-space: nowrap; text-align: center; }
+        .desc-col { width: 20%; min-width: 130px; white-space: normal !important; word-break: break-word; }
+        .receiver-col { width: 18% !important; min-width: 110px; white-space: normal !important; word-break: break-word; position: relative; }
+        .sender-col { width: 18% !important; min-width: 110px; white-space: normal !important; word-break: break-word; position: relative; }
+        .received-col { width: 10% !important; text-align: right; }
+        .send-col { width: 10% !important; text-align: right; }
+        .total-col { width: 11% !important; text-align: right; }
+
+        /* Tooltip Box Style - Green Background with Bright Text */
+        #ledgerTooltip {
+            position: absolute;
+            background: #122c5e;
+            color: #ffffff;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            z-index: 9999;
+            display: none;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            min-width: 220px;
+            max-width: 280px;
+            word-wrap: break-word;
+            pointer-events: none;
+            border-left: 4px solid #ffc107;
+            line-height: 1.6;
+        }
+
+        .footer {
+            background-color: #212529;
+            color: #adb5bd;
+            padding: 20px 0;
+            text-align: center;
+            margin-top: 50px;
+        }
+    .card p,.card .card-text,.card .text-muted{color:#1d2c4f!important;font-weight:500;}
+html body .card .card-header,html body .card .card-header h2,html body .card .card-header h3,html body .card .card-header h4,html body .card .card-header h5,html body .card .card-header h6,html body .card .card-header span,html body .card .card-header div{color:#f6c453!important;}
+</style>
+
+<style>
+/* Khan Petroleum premium navy/gold (2026-12-24) */
+:root{--kp-navy:#0a1f44;--kp-navy2:#122c5e;--kp-gold:#d4a017;--kp-gold2:#f2c94c;}
+body{background:radial-gradient(900px 500px at 50% -100px,rgba(212,160,23,.28),transparent 60%),linear-gradient(180deg,#071633,#0a1f44 40%,#081a3a)!important;color:#e9eef8!important;min-height:100vh;}
+.header-section{background:linear-gradient(135deg,#081a3a,#122c5e 60%,#0a1f44)!important;border-bottom:3px solid var(--kp-gold)!important;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:26px 16px!important;}
+.header-section h1,.header-section h2{color:#fff!important;text-shadow:0 2px 14px rgba(212,160,23,.45);}
+.header-section .text-warning,.header-section i{color:var(--kp-gold2)!important;}
+.card,.card-custom{background:#fff!important;color:#14213d!important;border:1px solid rgba(212,160,23,.55)!important;border-radius:18px!important;box-shadow:0 14px 34px rgba(0,0,0,.35)!important;overflow:hidden;}
+.card-custom{transition:transform .25s ease,box-shadow .25s ease;}
+.card-custom:hover{transform:translateY(-5px);box-shadow:0 20px 40px rgba(0,0,0,.45)!important;}
+.card .text-muted{color:#1d2c4f!important;}
+body>.container h2,body .container>.row h2{color:var(--kp-gold2)!important;}
+body>.container .row>p.text-muted{color:#eef3ff!important;}
+.card h2,.card h3,.card h4,.card h5{color:var(--kp-navy)!important;}
+.table{--bs-table-bg:#fff;color:#14213d;margin-bottom:0;}
+.table thead th,.table-secondary th{background:linear-gradient(180deg,#122c5e,#0a1f44)!important;color:var(--kp-gold2)!important;border-color:rgba(212,160,23,.5)!important;white-space:nowrap;}
+.table tbody td{vertical-align:middle;}
+.table-striped>tbody>tr:nth-of-type(odd)>*{--bs-table-bg-type:#f6f8fd;}
+.table-responsive{border-radius:14px;border:1px solid rgba(212,160,23,.5);}
+.btn{border-radius:999px!important;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.25);}
+.btn-warning{background:linear-gradient(135deg,var(--kp-gold2),var(--kp-gold))!important;border:none!important;color:#231a00!important;}
+.btn-success{background:linear-gradient(135deg,#1e9e5a,#147a43)!important;border:none!important;}
+.btn-primary{background:linear-gradient(135deg,#1d4fa3,#122c5e)!important;border:none!important;}
+.btn-danger{background:linear-gradient(135deg,#e0342f,#b91c1c)!important;border:none!important;}
+.btn-secondary{background:linear-gradient(135deg,#5b6b85,#3c4a63)!important;border:none!important;color:#fff!important;}
+.btn-outline-secondary,.btn-outline-primary,.btn-outline-danger{box-shadow:none;}
+.form-control,.form-select{border:1.5px solid #c9d4e8!important;border-radius:12px!important;background:#fbfcff!important;color:#14213d!important;}
+.form-control:focus,.form-select:focus{border-color:var(--kp-gold)!important;box-shadow:0 0 0 .22rem rgba(212,160,23,.28)!important;}
+label,.form-label{color:#33415e;font-weight:600;}
+.footer{background:#050f26!important;color:#aebbd4!important;border-top:2px solid rgba(212,160,23,.6);}
+.badge{border-radius:999px;}
+.alert{border-radius:14px;}
+.modal-content{border-radius:18px;border:1px solid rgba(212,160,23,.6);}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--kp-gold);border-radius:8px}
+@media(max-width:576px){.header-section h1{font-size:1.45rem}.container,.container-fluid{padding-left:10px;padding-right:10px}.table{font-size:.85rem}}
+</style>
+<style>
+/* Readability fix: strong text contrast (2026-12-24) */
+.card .text-muted,.card .card-text,.card p,.card small,.card .small{color:#2b3a5c!important;}
+.card label,.card .form-label{color:#1d2c4f!important;}
+body .container>.row>p.text-muted,body>.container .row>p.text-muted{color:#eef3ff!important;}
+.text-muted{color:#33415e!important;}
+body>.container .text-muted,body .container-fluid .text-muted{color:#33415e!important;}
+.card .text-muted,.modal-content .text-muted,.table .text-muted{color:#2b3a5c!important;}
+.footer{color:#dbe5f7!important;}
+::placeholder{color:#5b6b85!important;opacity:1;}
+.form-control,.form-select{color:#101c36!important;}
+.table tbody td{color:#14213d;}
+small,.small{color:inherit;}
+</style>
+
+<style>
+/* Khan Petroleum PREMIUM v2 (2026-12-24) - readable contrast kept */
+:root{--kp-navy:#0a1f44;--kp-navy2:#16336b;--kp-gold:#d4a017;--kp-gold2:#f6d365;--kp-ink:#16264a;}
+html{scroll-behavior:smooth;}
+body{background:
+ radial-gradient(1000px 520px at 85% -120px,rgba(246,211,101,.32),transparent 60%),
+ radial-gradient(900px 600px at -10% 30%,rgba(38,84,180,.45),transparent 60%),
+ radial-gradient(800px 500px at 110% 85%,rgba(212,160,23,.18),transparent 60%),
+ linear-gradient(165deg,#050f26 0%,#0a1f44 38%,#10295a 68%,#071633 100%)!important;
+ background-attachment:fixed!important;color:#eef3ff!important;}
+::selection{background:var(--kp-gold2);color:#231a00;}
+/* Glass sticky header */
+.header-section{position:sticky;top:0;z-index:1030;
+ background:linear-gradient(135deg,rgba(8,26,58,.88),rgba(18,44,94,.82) 60%,rgba(10,31,68,.88))!important;
+ backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+ border-bottom:2px solid rgba(246,211,101,.75)!important;
+ box-shadow:0 14px 38px rgba(0,0,0,.5),inset 0 -1px 0 rgba(255,255,255,.08);}
+.header-section h1{background:linear-gradient(92deg,#ffffff 20%,#ffe9a8 55%,#f6d365 80%);
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+ filter:drop-shadow(0 2px 10px rgba(212,160,23,.35));letter-spacing:.3px;}
+.header-section .lead{color:#ffe9a8!important;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;font-size:.95rem;}
+.header-section p{color:#eef3ff!important;}
+.header-section hr{border:none;height:2px;opacity:1;
+ background:linear-gradient(90deg,transparent,var(--kp-gold2),transparent);}
+/* Dashboard headings on navy */
+body>.container h2,body .container>.row h2{color:var(--kp-gold2)!important;
+ text-shadow:0 3px 18px rgba(212,160,23,.4);letter-spacing:.4px;}
+body>.container .row>p.text-muted,body .container>.row>p.text-muted{color:#eef3ff!important;font-weight:500;}
+/* Cards */
+.card,.card-custom{position:relative;
+ background:linear-gradient(180deg,#ffffff 0%,#fdf8ea 130%)!important;color:var(--kp-ink)!important;
+ border:1.5px solid rgba(212,160,23,.65)!important;border-radius:20px!important;
+ box-shadow:0 16px 38px rgba(0,0,0,.42),inset 0 1px 0 #fff!important;
+ transition:transform .35s cubic-bezier(.2,.8,.25,1),box-shadow .35s ease,border-color .35s ease;}
+.card::before,.card-custom::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;
+ background:linear-gradient(90deg,var(--kp-navy),var(--kp-gold2),var(--kp-navy));}
+.card:hover,.card-custom:hover{transform:translateY(-7px);
+ border-color:var(--kp-gold2)!important;
+ box-shadow:0 28px 55px rgba(0,0,0,.55),0 0 0 1px rgba(246,211,101,.55),0 10px 34px rgba(212,160,23,.35)!important;}
+.card h2,.card h3,.card h4,.card h5,.card-title{color:var(--kp-navy)!important;}
+/* READABLE dark text inside white cards - never light */
+.card p,.card .card-text,.card .text-muted,.card small,.card .small{color:#24355c!important;font-weight:500;}
+.card label,.card .form-label{color:#1d2c4f!important;font-weight:700;}
+.card-header{background:linear-gradient(135deg,#122c5e,#0a1f44)!important;color:#ffe9a8!important;
+ font-weight:700;border-bottom:2px solid rgba(246,211,101,.7)!important;}
+.card-header *{color:#ffe9a8!important;}
+/* Icon circles (dashboard) */
+.card-body>div.fs-1,.card-body>div.fs-2{display:flex;align-items:center;justify-content:center;
+ width:78px;height:78px;margin-left:auto;margin-right:auto;border-radius:50%;
+ background:radial-gradient(circle at 32% 28%,#fff8e1,#ffe9a8 55%,#f2c94c);
+ border:2px solid rgba(212,160,23,.8);
+ box-shadow:0 12px 26px rgba(212,160,23,.4),inset 0 2px 6px #fff;
+ font-size:2rem!important;transition:transform .35s ease;}
+.card:hover .card-body>div.fs-1,.card:hover .card-body>div.fs-2{transform:scale(1.08) rotate(-4deg);}
+.card-body>div.fs-2{width:64px;height:64px;font-size:1.6rem!important;}
+/* Buttons with shine */
+.btn{position:relative;overflow:hidden;border-radius:999px!important;font-weight:700;
+ letter-spacing:.2px;box-shadow:0 8px 20px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.45);
+ transition:transform .2s ease,box-shadow .25s ease,filter .25s ease;}
+.btn::after{content:"";position:absolute;top:0;left:-80%;width:55%;height:100%;
+ background:linear-gradient(105deg,transparent,rgba(255,255,255,.55),transparent);
+ transform:skewX(-22deg);transition:left .55s ease;pointer-events:none;}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.07);
+ box-shadow:0 14px 28px rgba(0,0,0,.4),0 6px 22px rgba(212,160,23,.35);}
+.btn:hover::after{left:130%;}
+.btn:active{transform:translateY(0) scale(.98);}
+.btn-warning{background:linear-gradient(135deg,#ffe9a8,#f2c94c 45%,#d4a017)!important;color:#231a00!important;border:none!important;}
+.btn-info{background:linear-gradient(135deg,#38d6f5,#0ea5c6)!important;color:#fff!important;border:none!important;}
+.btn-outline-primary{background:#fff!important;color:#16336b!important;border:2px solid #16336b!important;}
+.btn-outline-warning{background:#fff!important;color:#7a5b00!important;border:2px solid var(--kp-gold)!important;}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--kp-gold2)!important;outline-offset:2px;}
+/* Tables */
+.table-responsive{border-radius:16px!important;border:1.5px solid rgba(212,160,23,.65)!important;
+ box-shadow:0 14px 34px rgba(0,0,0,.35);background:#fff;}
+.table{--bs-table-bg:#fff;color:var(--kp-ink)!important;margin-bottom:0;}
+.table thead th,.table-secondary th,.table-dark th{position:sticky;top:0;z-index:2;
+ background:linear-gradient(180deg,#1a3a78,#0a1f44)!important;color:#ffe9a8!important;
+ border-color:rgba(246,211,101,.55)!important;letter-spacing:.4px;text-transform:uppercase;
+ font-size:.8rem;padding-top:.8rem;padding-bottom:.8rem;}
+.table tbody td{color:#16264a!important;vertical-align:middle;font-weight:500;}
+.table tbody tr:nth-of-type(even)>*{--bs-table-bg-type:#f4f7ff;background-color:#f4f7ff!important;}
+.table tbody tr{transition:background-color .2s ease;}
+.table tbody tr:hover>*{background-color:#fff3cf!important;}
+.table tfoot td,.table tfoot th{background:#fdf3d7!important;color:#16264a!important;font-weight:800;}
+/* Inputs */
+.form-control,.form-select{border:1.5px solid #b9c8e4!important;border-radius:12px!important;
+ background:#fff!important;color:#101c36!important;font-weight:500;
+ transition:border-color .2s ease,box-shadow .25s ease,transform .2s ease;}
+.form-control:focus,.form-select:focus{border-color:var(--kp-gold)!important;
+ box-shadow:0 0 0 .25rem rgba(246,211,101,.45),0 8px 20px rgba(212,160,23,.25)!important;}
+::placeholder{color:#5b6b85!important;opacity:1;}
+/* Modal / alert / badge */
+.modal-content{border-radius:20px!important;border:2px solid rgba(212,160,23,.7)!important;
+ box-shadow:0 30px 70px rgba(0,0,0,.55);color:#16264a;}
+.modal-header{background:linear-gradient(135deg,#122c5e,#0a1f44);color:#ffe9a8;border-radius:18px 18px 0 0;}
+.modal-header *{color:#ffe9a8!important;}
+.alert{border-radius:16px!important;box-shadow:0 12px 28px rgba(0,0,0,.3);font-weight:600;}
+.badge{border-radius:999px;padding:.45em .8em;}
+/* Footer glass */
+.footer{background:linear-gradient(180deg,rgba(5,15,38,.92),rgba(5,15,38,.98))!important;
+ color:#dbe5f7!important;border-top:2px solid rgba(246,211,101,.65)!important;
+ backdrop-filter:blur(10px);}
+/* Scrollbar */
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:#081a3a;}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#f6d365,#b8860b);border-radius:10px;border:2px solid #081a3a;}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#ffe9a8,#d4a017);}
+*{scrollbar-color:#d4a017 #081a3a;}
+/* Fade-up entrance, staggered */
+@keyframes kpFadeUp{from{opacity:0;transform:translateY(26px);}to{opacity:1;transform:translateY(0);}}
+.header-section{animation:kpFadeUp .6s ease both;}
+.container .row>*{animation:kpFadeUp .7s cubic-bezier(.2,.8,.25,1) both;}
+.container .row>*:nth-child(2){animation-delay:.07s;}
+.container .row>*:nth-child(3){animation-delay:.14s;}
+.container .row>*:nth-child(4){animation-delay:.21s;}
+.container .row>*:nth-child(5){animation-delay:.28s;}
+.container .row>*:nth-child(6){animation-delay:.35s;}
+.container .row>*:nth-child(7){animation-delay:.42s;}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+@media(max-width:576px){.header-section h1{font-size:1.4rem;}
+ .card-body>div.fs-1{width:64px;height:64px;font-size:1.65rem!important;}
+ .table{font-size:.85rem;}}
+</style>
+<style>
+/* FINAL navy override - all inner pages like Payments (2026-12-24) */
+html body{background:radial-gradient(1000px 520px at 85% -120px,rgba(246,211,101,.32),transparent 60%),linear-gradient(165deg,#050f26,#0a1f44 45%,#071633)!important;background-color:#071633!important;color:#eef3ff!important;min-height:100vh;}
+html body .header-section{background:linear-gradient(135deg,#081a3a,#122c5e 60%,#0a1f44)!important;border-bottom:3px solid #d4a017!important;color:#fff!important;}
+html body .header-section h1,html body .header-section h2{color:#fff!important;-webkit-text-fill-color:#fff;}
+html body .card,html body .card-custom{background:#fff!important;color:#14213d!important;border:1.5px solid rgba(212,160,23,.65)!important;border-radius:18px!important;box-shadow:0 16px 38px rgba(0,0,0,.42)!important;overflow:hidden;}
+html body .card-header,html body .card-header.bg-dark,html body .bg-dark{background:linear-gradient(135deg,#122c5e,#0a1f44)!important;color:#ffe9a8!important;border-bottom:2px solid rgba(246,211,101,.7)!important;}
+html body .card-header *{color:#ffe9a8!important;}
+html body .card p,html body .card .text-muted,html body .card small,html body .card label{color:#1d2c4f!important;}
+html body .card h2,html body .card h3,html body .card h4,html body .card h5{color:#0a1f44!important;}
+html body .table{background:#fff!important;color:#14213d!important;}
+html body .table thead th,html body .table-dark th,html body thead.table-dark th,html body .table-secondary th{background:linear-gradient(180deg,#122c5e,#0a1f44)!important;color:#f6d365!important;border-color:rgba(212,160,23,.5)!important;}
+html body .table tbody td{color:#14213d!important;background:#fff;}
+html body .table-striped>tbody>tr:nth-of-type(odd)>*{--bs-table-bg-type:#f6f8fd;background-color:#f6f8fd!important;}
+html body .footer{background:#050f26!important;color:#dbe5f7!important;border-top:2px solid rgba(212,160,23,.6)!important;}
+html body .form-control,html body .form-select{background:#fbfcff!important;color:#101c36!important;border:1.5px solid #c9d4e8!important;}
+</style>
+<style id="kp-final-colors">
+html body .card .card-header,html body .card .card-header h2,html body .card .card-header h3,html body .card .card-header h4,html body .card .card-header h5,html body .card .card-header h6,html body .card .card-header span:not(.badge),html body .card .card-header div,html body .card .card-header i{color:#f6c453!important;-webkit-text-fill-color:#f6c453!important;}
+html body .card .card-header .badge.bg-warning,html body .card .card-header .badge.bg-warning *,html body .badge.bg-warning,html body .badge.bg-warning *{color:#000000!important;-webkit-text-fill-color:#000000!important;}
+html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
+</style>
+</head>
+<body>
+
+    <!-- Floating Tooltip Box -->
+    <div id="ledgerTooltip"></div>
+
+    <!-- Header Section -->
+    <div class="header-section text-center">
+        <div class="container d-flex justify-content-between align-items-center flex-wrap">
+            <h2 class="fw-bold mb-0"><i class="fa-solid fa-chart-line text-warning"></i> Daily / Monthly Summary</h2>
+            <a href="index.html" class="btn btn-secondary rounded-pill px-4 btn-sm">
+                <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
+            </a>
+        </div>
+    </div>
+
+    <!-- Content Section -->
+    
+    <div class="container-fluid my-4 px-3" style="max-width:100%;">
+      <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-dark text-white py-3"><h5 class="mb-0"><i class="fa-solid fa-chart-line text-warning"></i> Daily / Monthly Summary (for Farid Bhai)</h5></div>
+        <div class="card-body">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3"><label class="form-label">Mode</label>
+              <select id="sMode" class="form-select"><option value="daily">Daily</option><option value="monthly">Monthly</option></select></div>
+            <div class="col-md-3" id="dayWrap"><label class="form-label">Date</label><input type="date" id="sDate" class="form-control"></div>
+            <div class="col-md-3" id="monthWrap" style="display:none"><label class="form-label">Month</label><input type="month" id="sMonth" class="form-control"></div>
+            <div class="col-md-2"><button id="sShow" class="btn btn-warning fw-bold w-100">Show Summary</button></div>
+            <div class="col-md-2"><button id="sWhats" class="btn btn-success fw-bold w-100">WhatsApp Share</button></div>
+            <div class="col-md-2"><button onclick="window.print()" class="btn btn-secondary fw-bold w-100">Print / PDF</button></div>
+          </div>
+          <div id="sOut" class="mt-3">Loading...</div>
+          <h5 class="mt-4">Evidence Photos (this period)</h5>
+          <div id="sEvidence" class="d-flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+      <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+        <div class="card-header bg-dark text-white py-3"><h5 class="mb-0"><i class="fa-solid fa-book text-warning"></i> Other Ledgers (Loan / Investment / Shah Zaib)</h5></div>
+        <div class="card-body">
+          <select id="oSelect" class="form-select mb-2"></select>
+          <div class="table-responsive"><table class="table table-bordered table-striped mb-0">
+            <thead><tr><th>Sr.</th><th>Date</th><th>Description</th><th>Credit</th><th>Debit</th><th>Balance</th></tr></thead>
+            <tbody id="oBody"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <p class="mb-0">&copy; 2026 Khan Petroleum Services Limited. All Rights Reserved. By Mehboob Ali.</p>
+        </div>
+    </footer>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Firebase SDK & App Logic -->
+    <script type="module">
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+
+const $=id=>document.getElementById(id); let DATA=null,lastText='';
+async function load(){
+  DATA=await loadNodes(['transactions','customers','bank_accounts','other_ledgers','evidence']);
+  $('sDate').value=todayISO(); $('sMonth').value=todayISO().slice(0,7);
+  const others=DATA.other_ledgers||{};
+  $('oSelect').innerHTML=Object.entries(others).map(([k,v])=>`<option value="${esc(k)}">${esc(v.title||k)}</option>`).join('');
+  $('oSelect').addEventListener('change',renderOther); renderOther(); render();
+}
+function period(){
+  if($('sMode').value==='daily'){const d=$('sDate').value||todayISO();return{from:d,to:d,label:dateDisp(d)};}
+  const m=$('sMonth').value||todayISO().slice(0,7);
+  const last=new Date(m.slice(0,4),m.slice(5,7),0).getDate();
+  return{from:m+'-01',to:m+'-'+String(last).padStart(2,'0'),label:m};
+}
+function render(){
+  const p=period(); const txs=txList(DATA.transactions);
+  const inP=t=>(t.date||'')>=p.from&&(t.date||'')<=p.to;
+  const sale=txs.filter(t=>inP(t)&&(t.scope==='customer'||t.scope==='both')&&t.type==='sale').reduce((s,t)=>s+Number(t.debit||t.amount||0),0);
+  const acct=txs.filter(t=>inP(t)&&(t.scope==='account'||t.scope==='both'));
+  const sum=(types,dir)=>acct.filter(t=>types.includes(t.type)&&t.direction===dir).reduce((s,t)=>s+Number(t.amount||0),0);
+  const receipts=sum(['receipt'],'in'), purchase=sum(['purchase'],'out'),
+        payments=sum(['payment'],'out'), expenses=sum(['expense'],'out'),
+        transfersIn=sum(['transfer'],'in'), transfersOut=sum(['transfer'],'out');
+  const accts=accountList(DATA.bank_accounts);
+  const balRows=accts.map(a=>`<tr><td>${esc(acctLabel(a))}</td><td class="text-end fw-bold">${fmtN(accountBalance(txs,a.accountId,p.to))}</td></tr>`).join('');
+  const outstanding=activeCustomers(DATA.customers).reduce((s,c)=>s+customerBalance(txs,c.code,p.to),0);
+  const lines=[`KPS Abuja Summary — ${p.label}`,`Sale: ${fmtN(sale)}`,`Purchase: ${fmtN(purchase)}`,
+    `Receipts: ${fmtN(receipts)}`,`Payments: ${fmtN(payments)}`,`Expenses: ${fmtN(expenses)}`,
+    `Customer Outstanding: ${fmtN(outstanding)}`];
+  accts.forEach(a=>lines.push(`${acctLabel(a)}: ${fmtN(accountBalance(txs,a.accountId,p.to))}`));
+  lastText=lines.join(String.fromCharCode(10));
+  $('sOut').innerHTML=`<div class="row g-2 text-center">
+    ${[['Sale',sale],['Purchase',purchase],['Receipts',receipts],['Payments',payments],['Expenses',expenses],['Outstanding',outstanding]]
+      .map(([k,v])=>`<div class="col-md-2 col-6"><div class="border rounded-3 p-2"><small>${k}</small><div class="fw-bold">${fmtN(v)}</div></div></div>`).join('')}
+    </div>
+    <h5 class="mt-3">Bank / Cash Balances (as of ${dateDisp(p.to)})</h5>
+    <table class="table table-bordered"><tbody>${balRows}</tbody></table>
+    <small>Transfers in ${fmtN(transfersIn)} / out ${fmtN(transfersOut)} (internal, not counted in receipts/payments).</small>`;
+  // evidence for period: evidence/<txId> where tx in period
+  const ev=DATA.evidence||{}; const imgs=[];
+  Object.entries(ev).forEach(([txId,items])=>{
+    const t=(DATA.transactions||{})[txId];
+    if(t&&inP(t)) Object.values(items||{}).forEach(it=>{ if(it.dataUrl) imgs.push(it.dataUrl); });
+  });
+  $('sEvidence').innerHTML=imgs.length?imgs.map(u=>`<img src="${u}" style="max-width:220px;border-radius:10px;border:2px solid #d4a017">`).join('')
+    :'<small>No evidence photos for this period. Attach photos from Daily Ledger entry.</small>';
+}
+function renderOther(){
+  const o=(DATA.other_ledgers||{})[$('oSelect').value]; if(!o)return;
+  const entries=Object.values(o.entries||{}).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.row-b.row);
+  $('oBody').innerHTML=entries.map((e,i)=>`<tr><td>${i+1}</td><td>${dateDisp(e.date)}</td><td>${esc(e.description||'')}</td>
+   <td class="text-end">${e.credit?fmt(e.credit):''}</td><td class="text-end">${e.debit?fmt(e.debit):''}</td>
+   <td class="text-end fw-bold">${e.balance!=null?fmt(e.balance):''}</td></tr>`).join('');
+}
+$('sMode').addEventListener('change',()=>{const m=$('sMode').value==='monthly';
+  $('dayWrap').style.display=m?'none':'';$('monthWrap').style.display=m?'':'none';render();});
+$('sShow').addEventListener('click',render);
+$('sWhats').addEventListener('click',()=>{render();
+  window.open('https://wa.me/?text='+encodeURIComponent(lastText),'_blank');});
+load();
+
+</script>
+</body>
+</html>
