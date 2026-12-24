@@ -86,6 +86,39 @@ export function groupRows(txs, group) {
         (codes.includes(t.customerCode) || t.customerCode === 'GROUP:' + (group.id || 'ice_cream_factory')));
 }
 
+// Direction-aware Sender/Receiver labels (display only; data unchanged).
+// Money in:  Receiver = our account, Sender = payer/customer.
+// Money out: Sender = our account, Receiver = paid-to party.
+// Transfer:  Sender = from account, Receiver = to account.
+// Credit sale (no account/direction): Receiver = customer, Sender = Khan Petroleum Services.
+export function accountLabelById(bankAccounts, accountId, fallback) {
+    const a = accountList(bankAccounts).find(x => x.accountId === accountId);
+    return a ? acctLabel(a) : (fallback || accountId || '');
+}
+export function senderReceiver(t, bankAccounts) {
+    const acct = accountLabelById(bankAccounts, t.accountId, t.account || '');
+    if (t.type === 'transfer' && t.fromAccountId && t.toAccountId) {
+        return {sender: accountLabelById(bankAccounts, t.fromAccountId),
+                receiver: accountLabelById(bankAccounts, t.toAccountId)};
+    }
+    if (t.type === 'sale' && t.direction !== 'in') {
+        return {sender: 'Khan Petroleum Services', receiver: t.customerName || t.receiver || ''};
+    }
+    if (t.direction === 'in') {
+        return {sender: t.payerName || t.customerName || t.receiver || '',
+                receiver: acct || 'Khan Petroleum Services'};
+    }
+    return {sender: acct, receiver: t.receiver || t.customerName || t.payerName || ''};
+}
+// The other party as seen from one account's ledger (bank/cash Party column).
+export function partyForAccount(t, accountId, bankAccounts) {
+    if (t.type === 'transfer' && t.fromAccountId && t.toAccountId) {
+        return accountLabelById(bankAccounts, t.fromAccountId === accountId ? t.toAccountId : t.fromAccountId);
+    }
+    const sr = senderReceiver(t, bankAccounts);
+    return accountDelta(t, accountId) >= 0 ? sr.sender : sr.receiver;
+}
+
 // Evidence photos: compressed JPEG data URLs in RTDB "evidence/<txId>/<id>" (Storage not configured)
 export function compressImage(file, maxDim = 1280, quality = 0.72) {
     return new Promise((resolve, reject) => {
