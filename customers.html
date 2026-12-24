@@ -289,7 +289,6 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
                 <label for="filterEndDate" style="color:#ffffff;font-weight:700;font-size:12px;white-space:nowrap;margin:0;">To:</label>
                 <input type="date" id="filterEndDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;flex:1 1 0;min-width:0;padding:2px 3px;font-size:11px;">
             </div>
-            <div id="filterInfo" class="mt-1" style="color:#ffe9a8;font-size:12px;"></div>
         </div>
 <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4" id="ledgerSection">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
@@ -368,7 +367,6 @@ load();
         var TBODY_ID = "ledgerTableBody", DATE_COL = 1;
         var startEl = document.getElementById('filterStartDate');
         var endEl = document.getElementById('filterEndDate');
-        var info = document.getElementById('filterInfo');
         if(!startEl || !endEl) return;
         function pad(n){ return (n<10?'0':'')+n; }
         var now = new Date();
@@ -389,7 +387,7 @@ load();
             var tbody = document.getElementById(TBODY_ID);
             if(!tbody) return;
             var s = startEl.value, e = endEl.value;
-            if(DATE_COL < 0){ if(info) info.textContent=''; return; }
+            if(DATE_COL < 0){
             var shown = 0, total = 0;
             Array.prototype.forEach.call(tbody.rows, function(row){
                 if(row.cells.length === 1 && row.cells[0].colSpan > 1) return; // loading/empty row
@@ -402,7 +400,6 @@ load();
                 row.style.display = show ? '' : 'none';
                 if(show) shown++;
             });
-            if(info) info.textContent = total ? ('Showing ' + shown + ' of ' + total + ' records') : '';
         }
         startEl.addEventListener('change', applyFilter);
         startEl.addEventListener('input', applyFilter);
