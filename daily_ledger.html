@@ -293,18 +293,7 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
             </div>
         </div>
 
-                <!-- Date Range Filter -->
-        <div class="card shadow-sm border-0 rounded-4 mb-3 p-2" style="background:linear-gradient(135deg,#122c5e,#0a1f44);border:1px solid rgba(246,196,83,.55)!important;">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;">
-                <span style="color:#f6c453;font-weight:700;font-size:12px;white-space:nowrap;">Select date</span>
-                <label for="filterStartDate" style="color:#ffffff;font-weight:700;font-size:12px;white-space:nowrap;margin:0;">From:</label>
-                <input type="date" id="filterStartDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;flex:1 1 0;min-width:0;padding:2px 3px;font-size:11px;">
-                <label for="filterEndDate" style="color:#ffffff;font-weight:700;font-size:12px;white-space:nowrap;margin:0;">To:</label>
-                <input type="date" id="filterEndDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;flex:1 1 0;min-width:0;padding:2px 3px;font-size:11px;">
-            </div>
-            <div id="filterInfo" class="mt-1" style="color:#ffe9a8;font-size:12px;"></div>
-        </div>
-<div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
                 <h5 class="mb-0 text-truncate"><i class="fa-solid fa-book-open text-warning"></i> Amount Transactions</h5>
             </div>
@@ -346,7 +335,7 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,senderReceiver} from './kps.js';
 
 const $=id=>document.getElementById(id);
 let DATA=null;
@@ -359,14 +348,15 @@ function render(){
   const rows=txs.filter(t=>t.scope==='account'||t.scope==='both'||(t.scope==='customer'&&t.type==='sale'));
   let running=0; const html=[];
   rows.forEach((t,i)=>{
-    let received='',send='',party=t.payerName||t.receiver||t.customerName||'';
+    let received='',send='';
+    const sr=senderReceiver(t,DATA.bank_accounts);
     if(t.scope==='customer'&&t.type==='sale'){ received=`<span style="color:#b8860b">${fmt(t.amount)}<br><small>Credit Sale</small></span>`; }
-    else if(t.type==='transfer'&&t.fromAccountId){ send=fmt(t.amount); received=fmt(t.amount); party=`${t.fromAccountId} → ${t.toAccountId}`; }
+    else if(t.type==='transfer'&&t.fromAccountId){ send=fmt(t.amount); received=fmt(t.amount); }
     else if(t.direction==='in'){ received=fmt(t.amount); running+=Number(t.amount||0); }
     else { send=fmt(t.amount); running-=Number(t.amount||0); }
     html.push(`<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
       <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}${t.invoice?` <small>(${esc(t.invoice)})</small>`:''}${t.site?` <small>@ ${esc(t.site)}</small>`:''}</td>
-      <td>${esc(t.account||t.customerName||'')}</td><td>${esc(party)}</td>
+      <td>${esc(sr.receiver)}</td><td>${esc(sr.sender)}</td>
       <td class="text-end">${received}</td><td class="text-end">${send}</td><td class="text-end fw-bold">${fmt(running)}</td></tr>`);
   });
   $('ledgerTableBody').innerHTML=html.join('')||'<tr><td colspan="8" class="text-center py-3">No records found.</td></tr>';
@@ -374,60 +364,5 @@ function render(){
 load();
 
 </script>
-    <!-- Date Range Filter Logic -->
-    <script>
-    (function(){
-        var TBODY_ID = "ledgerTableBody", DATE_COL = 1;
-        var startEl = document.getElementById('filterStartDate');
-        var endEl = document.getElementById('filterEndDate');
-        var info = document.getElementById('filterInfo');
-        if(!startEl || !endEl) return;
-        function pad(n){ return (n<10?'0':'')+n; }
-        var now = new Date();
-        var first = new Date(now.getFullYear(), now.getMonth(), 1);
-        var last = new Date(now.getFullYear(), now.getMonth()+1, 0);
-        startEl.value = first.getFullYear()+'-'+pad(first.getMonth()+1)+'-01';
-        endEl.value = last.getFullYear()+'-'+pad(last.getMonth()+1)+'-'+pad(last.getDate());
-        function parseDate(txt){
-            if(!txt) return null;
-            txt = txt.trim();
-            var m = txt.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
-            if(m) return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
-            m = txt.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);
-            if(m) return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);
-            return null;
-        }
-        function applyFilter(){
-            var tbody = document.getElementById(TBODY_ID);
-            if(!tbody) return;
-            var s = startEl.value, e = endEl.value;
-            if(DATE_COL < 0){ if(info) info.textContent=''; return; }
-            var shown = 0, total = 0;
-            Array.prototype.forEach.call(tbody.rows, function(row){
-                if(row.cells.length === 1 && row.cells[0].colSpan > 1) return; // loading/empty row
-                if(row.querySelector('#addBtn, #saveNewBtn, #inputDate')){ row.style.display=''; return; } // entry row
-                total++;
-                var cell = row.cells[DATE_COL];
-                var raw = cell ? (cell.getAttribute('data-val') || cell.textContent) : '';
-                var d = parseDate(raw);
-                var show = !d || ((!s || d >= s) && (!e || d <= e));
-                row.style.display = show ? '' : 'none';
-                if(show) shown++;
-            });
-            if(info) info.textContent = total ? ('Showing ' + shown + ' of ' + total + ' records') : '';
-        }
-        startEl.addEventListener('change', applyFilter);
-        startEl.addEventListener('input', applyFilter);
-        endEl.addEventListener('change', applyFilter);
-        endEl.addEventListener('input', applyFilter);
-        var tbody = document.getElementById(TBODY_ID);
-        if(tbody && window.MutationObserver){
-            var timer = null;
-            new MutationObserver(function(){ clearTimeout(timer); timer = setTimeout(applyFilter, 60); })
-                .observe(tbody, {childList:true});
-        }
-        applyFilter();
-    })();
-    </script>
 </body>
 </html>
