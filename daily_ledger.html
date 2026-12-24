@@ -282,6 +282,42 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
     <!-- Content Section -->
     <div class="container-fluid my-4 px-3" style="max-width: 100%;">
         
+        
+        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+            <div class="card-header bg-dark text-white py-3"><h5 class="mb-0"><i class="fa-solid fa-pen-to-square text-warning"></i> New Entry (Daily Ledger)</h5></div>
+            <div class="card-body">
+              <div class="row g-2">
+                <div class="col-md-2"><label class="form-label">Date</label><input type="date" id="eDate" class="form-control"></div>
+                <div class="col-md-2"><label class="form-label">Type</label>
+                  <select id="eType" class="form-select">
+                    <option value="sale">Sale (Diesel)</option><option value="receipt">Receipt (Customer Payment)</option>
+                    <option value="payment">Payment</option><option value="expense">Expense</option>
+                    <option value="purchase">Purchase (Diesel)</option><option value="transfer">Transfer (Account to Account)</option>
+                  </select></div>
+                <div class="col-md-4"><label class="form-label">Customer</label><select id="eCustomer" class="form-select"></select></div>
+                <div class="col-md-2"><label class="form-label">Site / Location</label>
+                  <select id="eSite" class="form-select"><option value="">-</option><option>Galaxy Pizza Restaurant</option><option>Nosta Café</option><option>Ice-cream Factory</option></select></div>
+                <div class="col-md-2"><label class="form-label">Invoice No.</label><input id="eInvoice" class="form-control" placeholder="INV-"></div>
+                <div class="col-md-3"><label class="form-label">Account</label><select id="eAccount" class="form-select"></select></div>
+                <div class="col-md-3" id="toAccountWrap" style="display:none"><label class="form-label">To Account</label><select id="eToAccount" class="form-select"></select></div>
+                <div class="col-md-2"><label class="form-label">Method</label>
+                  <select id="eMethod" class="form-select"><option>Bank Transfer</option><option>Cash</option><option>Card</option><option>Cheque</option><option>Online</option><option>Other</option></select></div>
+                <div class="col-md-2"><label class="form-label">Amount (₦)</label><input type="number" id="eAmount" class="form-control" min="0" step="any"></div>
+                <div class="col-md-3"><label class="form-label">Payer / Receiver Name (bank statement name)</label><input id="eParty" class="form-control" placeholder="Name as in bank statement"></div>
+                <div class="col-md-6"><label class="form-label">Description</label><input id="eDesc" class="form-control" placeholder="Diesel Supply 500 Liters / Payment received..."></div>
+                <div class="col-md-3"><label class="form-label">Evidence Photo(s)</label><input type="file" id="eEvidence" class="form-control" accept="image/*" multiple></div>
+                <div class="col-md-3 d-flex align-items-end"><button id="eSave" class="btn btn-warning fw-bold w-100">Save Entry</button></div>
+              </div>
+              <div id="splitWrap" class="row g-2 mt-1" style="display:none">
+                <div class="col-12"><b>Combined group payment split (optional):</b> enter split amounts, or leave blank to save as one combined group entry.</div>
+                <div class="col-md-3"><label class="form-label">Galaxy Pizza / Nosta (CU006) ₦</label><input type="number" id="splitCU006" class="form-control" min="0" step="any"></div>
+                <div class="col-md-3"><label class="form-label">Ice-cream Factory / Nosta (CU007) ₦</label><input type="number" id="splitCU007" class="form-control" min="0" step="any"></div>
+              </div>
+              <div id="eMsg" class="mt-2 fw-bold"></div>
+              <small>One entry here updates the customer ledger, bank ledger, cash book and expenses automatically. Payer name is saved as an alias of the customer.</small>
+            </div>
+        </div>
+
         <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
                 <h5 class="mb-0 text-truncate"><i class="fa-solid fa-book-open text-warning"></i> Amount Transactions</h5>
@@ -296,9 +332,9 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
                             <th class="desc-col">Description</th>
                             <th class="receiver-col">Receiver</th>
                             <th class="sender-col">Sender</th>
-                            <th class="received-col">Amount<br>Received</th>
-                            <th class="send-col">Amount<br>Send</th>
-                            <th class="total-col">Total</th>
+                            <th class="received-col">Amount<br>In</th>
+                            <th class="send-col">Amount<br>Out</th>
+                            <th class="total-col">Running<br>(All Accounts)</th>
                         </tr>
                     </thead>
                     <tbody id="ledgerTableBody">
@@ -324,352 +360,100 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id);
+let DATA=null;
+async function load(){
+  DATA=await loadNodes(['transactions','customers','bank_accounts','customer_groups']);
+  const custs=activeCustomers(DATA.customers);
+  $('eCustomer').innerHTML='<option value="">- No Customer -</option>'+
+    '<option value="GROUP:galaxy_nosta">★ COMBINED: Galaxy Pizza + Nosta Café + Ice-cream Factory</option>'+
+    custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)}</option>`).join('');
+  const accts=accountList(DATA.bank_accounts);
+  const opts=accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
+  $('eAccount').innerHTML='<option value="">- No Account (credit sale) -</option>'+opts;
+  $('eToAccount').innerHTML=opts;
+  $('eDate').value=todayISO();
+  render();
+}
+function render(){
+  const txs=txList(DATA.transactions);
+  const rows=txs.filter(t=>t.scope==='account'||t.scope==='both'||(t.scope==='customer'&&t.type==='sale'));
+  let running=0; const html=[];
+  rows.forEach((t,i)=>{
+    let received='',send='',party=t.payerName||t.receiver||t.customerName||'';
+    if(t.scope==='customer'&&t.type==='sale'){ received=`<span style="color:#b8860b">${fmt(t.amount)}<br><small>Credit Sale</small></span>`; }
+    else if(t.type==='transfer'&&t.fromAccountId){ send=fmt(t.amount); received=fmt(t.amount); party=`${t.fromAccountId} → ${t.toAccountId}`; }
+    else if(t.direction==='in'){ received=fmt(t.amount); running+=Number(t.amount||0); }
+    else { send=fmt(t.amount); running-=Number(t.amount||0); }
+    html.push(`<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
+      <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}${t.invoice?` <small>(${esc(t.invoice)})</small>`:''}${t.site?` <small>@ ${esc(t.site)}</small>`:''}</td>
+      <td>${esc(t.account||t.customerName||'')}</td><td>${esc(party)}</td>
+      <td class="text-end">${received}</td><td class="text-end">${send}</td><td class="text-end fw-bold">${fmt(running)}</td></tr>`);
+  });
+  $('ledgerTableBody').innerHTML=html.join('')||'<tr><td colspan="8" class="text-center py-3">No records found.</td></tr>';
+}
+function syncForm(){
+  const type=$('eType').value;
+  $('toAccountWrap').style.display=type==='transfer'?'':'none';
+  $('splitWrap').style.display=$('eCustomer').value==='GROUP:galaxy_nosta'?'':'none';
+}
+$('eType').addEventListener('change',syncForm);
+$('eCustomer').addEventListener('change',syncForm);
+$('eSave').addEventListener('click',async()=>{
+  const msg=$('eMsg'); msg.textContent='Saving...';
+  try{
+    const type=$('eType').value, amount=parseFloat($('eAmount').value)||0;
+    const custCode=$('eCustomer').value, accountId=$('eAccount').value;
+    if(amount<=0) throw new Error('Amount enter karein');
+    if((type==='sale'||type==='receipt')&&!custCode) throw new Error('Customer select karein');
+    if(type!=='sale'&&!accountId) throw new Error('Account select karein');
+    const custs=activeCustomers(DATA.customers);
+    const custName=code=>(custs.find(c=>c.code===code)||{}).name||code;
+    const accts=accountList(DATA.bank_accounts);
+    const acct=accts.find(a=>a.accountId===accountId);
+    const base={date:$('eDate').value||todayISO(),type,scope:'both',amount,
+      description:$('eDesc').value||type,invoice:$('eInvoice').value||null,site:$('eSite').value||null,
+      method:$('eMethod').value,accountId:accountId||null,account:acct?acctLabel(acct):null,
+      source:'daily_ledger_entry',createdAt:new Date().toISOString()};
+    if(type==='sale'){base.debit=amount;base.credit=0;base.direction=accountId?'in':null;}
+    if(type==='receipt'){base.debit=0;base.credit=amount;base.direction='in';base.payerName=$('eParty').value||null;base.category='Customer Receipt';}
+    if(['payment','expense','purchase'].includes(type)){base.direction='out';base.receiver=$('eParty').value||null;
+      base.category=type==='expense'?'General Expense':type==='purchase'?'Diesel Purchase':'Payment';}
+    if(type==='transfer'){base.fromAccountId=accountId;base.toAccountId=$('eToAccount').value;base.direction='out';base.category='Internal Transfer';}
+    // allocations (group split or single)
+    let allocs=[{code:custCode,amount}];
+    if(custCode==='GROUP:galaxy_nosta'){
+      const s6=parseFloat($('splitCU006').value)||0, s7=parseFloat($('splitCU007').value)||0;
+      if(s6+s7>0){
+        if(Math.abs(s6+s7-amount)>0.01) throw new Error('Split total amount ke barabar hona chahiye');
+        allocs=[{code:'CU006',amount:s6},{code:'CU007',amount:s7}].filter(a=>a.amount>0);
+      }
+    }
+    const ids=[];
+    for(const a of allocs){
+      const rec={...base,amount:a.amount};
+      if(a.code){rec.customerCode=a.code;rec.customerName=a.code.startsWith('GROUP:')?'Galaxy Pizza + Nosta Café + Ice-cream Factory (Combined)':custName(a.code);
+        if(type==='sale')rec.debit=a.amount; if(type==='receipt')rec.credit=a.amount;
+        if(['CU006','CU007'].includes(a.code)||a.code.startsWith('GROUP:'))rec.groupId='galaxy_nosta';}
+      const r=await push(ref(db,'transactions'),rec); ids.push(r.key);
+      // payer alias
+      if(type==='receipt'&&base.payerName&&a.code&&!a.code.startsWith('GROUP:')){
+        const c=custs.find(x=>x.code===a.code);
+        if(c){const aliases=new Set(c.payerAliases||[]); if(!aliases.has(base.payerName)){aliases.add(base.payerName);
+          await update(ref(db,'customers/'+c.key),{payerAliases:[...aliases]});}}
+      }
+    }
+    const files=$('eEvidence').files;
+    if(files&&files.length) await saveEvidence(ids[0],files);
+    msg.textContent='✓ Entry save ho gayi. Customer ledger, bank/cash aur summary update ho gaye.';
+    $('eAmount').value='';$('eDesc').value='';$('eParty').value='';$('eEvidence').value='';
+    await load();
+  }catch(e){ msg.textContent='Error: '+e.message; }
+});
+load();
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-
-        const ledgerTableBody = document.getElementById('ledgerTableBody');
-        const tooltip = document.getElementById('ledgerTooltip');
-        let clickTimer = null;
-        let isClickLocked = false;
-
-        function formatDateToDisplay(dateStr) {
-            if (!dateStr) return '-';
-            const parts = dateStr.split('-');
-            if (parts.length === 3) {
-                return `${parts[2]}-${parts[1]}-${parts[0]}`;
-            }
-            return dateStr;
-        }
-
-        function cleanCustomerName(str) {
-            if (!str) return '';
-            let cleaned = str.toString().trim();
-            cleaned = cleaned.replace(/\[.*?\]\s*/g, '').trim();
-            cleaned = cleaned.replace(/^(CU\d{3,4}|C\d+)\s*[-:]\s*/i, '').trim();
-            cleaned = cleaned.replace(/\s*\(.*?\)\s*/g, '').trim();
-            return cleaned;
-        }
-
-        function formatBankName(str, bankAccountsObj) {
-            if (!str) return str;
-            let text = str.toString().trim();
-            let lowerText = text.toLowerCase();
-
-            if (lowerText.includes('cash')) {
-                return text;
-            }
-
-            if (bankAccountsObj) {
-                const keys = Object.keys(bankAccountsObj);
-                for (let i = 0; i < keys.length; i++) {
-                    const key = keys[i];
-                    const b = bankAccountsObj[key];
-                    const srNo = i + 1;
-                    
-                    const bTitle = (b.title || '').trim().toLowerCase();
-                    const bName = (b.bankName || '').trim().toLowerCase();
-                    const bAccNo = (b.accNo || '').trim().toLowerCase();
-
-                    if (
-                        (bTitle && lowerText === bTitle) ||
-                        (bName && lowerText === bName) ||
-                        (bAccNo && lowerText === bAccNo) ||
-                        (bTitle && lowerText.includes(bTitle) && bTitle.length > 3)
-                    ) {
-                        return `KPS Bank A/C No. ${srNo}`;
-                    }
-                }
-            }
-
-            return text;
-        }
-
-        function getEntityDetails(nameText, customersObj, bankAccountsObj) {
-            if (!nameText) return null;
-            let textStr = nameText.toString().trim();
-            let lower = textStr.toLowerCase();
-
-            if (lower.includes('cash')) {
-                return null;
-            }
-
-            const bankMatch = textStr.match(/A\/C No\.\s*(\d+)/i);
-            if (bankMatch && bankAccountsObj) {
-                const bankIndex = parseInt(bankMatch[1]) - 1;
-                const keys = Object.keys(bankAccountsObj);
-                if (keys[bankIndex]) {
-                    const matchedBank = bankAccountsObj[keys[bankIndex]];
-                    return `<strong style="color: #ffc107;">Title:</strong> <span style="color: #ffffff; font-weight: 600;">${matchedBank.title || '-'}</span><br>` +
-                           `<strong style="color: #ffc107;">Account No:</strong> <span style="color: #ffffff; font-weight: 600;">${matchedBank.accNo || '-'}</span><br>` +
-                           `<strong style="color: #ffc107;">Bank Name:</strong> <span style="color: #ffffff; font-weight: 600;">${matchedBank.bankName || '-'}</span>`;
-                }
-            }
-
-            if (customersObj) {
-                let matchedCust = null;
-                const cleanedName = cleanCustomerName(textStr).toLowerCase();
-
-                Object.keys(customersObj).forEach(cKey => {
-                    const c = customersObj[cKey];
-                    if (c) {
-                        const cName = (c.name || '').trim().toLowerCase();
-                        const cCode = (c.code || '').trim().toLowerCase();
-                        if (cName === cleanedName || cCode === cleanedName || cName.includes(cleanedName) || cleanedName.includes(cName)) {
-                            matchedCust = c;
-                        }
-                    }
-                });
-
-                if (matchedCust) {
-                    const cellNo = matchedCust.cell || matchedCust.phone || matchedCust.mobile || matchedCust.contact || '-';
-                    const address = matchedCust.address || matchedCust.location || '-';
-                    const code = matchedCust.code || '-';
-                    const name = matchedCust.name || '-';
-                    return `<strong style="color: #ffc107;">Code:</strong> <span style="color: #ffffff; font-weight: 600;">${code}</span><br>` +
-                           `<strong style="color: #ffc107;">Name:</strong> <span style="color: #ffffff; font-weight: 600;">${name}</span><br>` +
-                           `<strong style="color: #ffc107;">Cell No:</strong> <span style="color: #ffffff; font-weight: 600;">${cellNo}</span><br>` +
-                           `<strong style="color: #ffc107;">Address:</strong> <span style="color: #ffffff; font-weight: 600;">${address}</span>`;
-                }
-            }
-
-            return null;
-        }
-
-        onValue(ref(db, '/'), (snapshot) => {
-            const dbData = snapshot.val();
-            ledgerTableBody.innerHTML = '';
-
-            if (!dbData) {
-                ledgerTableBody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">No records found.</td></tr>`;
-                return;
-            }
-
-            const bankAccountsObj = dbData.bank_accounts || {};
-            const customersObj = dbData.customers || {};
-            let allTransactions = [];
-
-            if (dbData.receipts) {
-                Object.keys(dbData.receipts).forEach(rKey => {
-                    const item = dbData.receipts[rKey];
-                    if (item && typeof item === 'object') {
-                        const amt = parseFloat(item.amount) || 0;
-                        if (amt > 0) {
-                            allTransactions.push({
-                                date: item.date || '',
-                                description: item.description || 'Receipt',
-                                sender: cleanCustomerName(item.customer) || 'Customer',
-                                receiver: formatBankName(item.account || 'Company Account', bankAccountsObj),
-                                amountReceived: amt,
-                                amountSend: 0,
-                                netEffect: amt
-                            });
-                        }
-                    }
-                });
-            }
-
-            if (dbData.payments) {
-                Object.keys(dbData.payments).forEach(pKey => {
-                    const item = dbData.payments[pKey];
-                    if (item && typeof item === 'object') {
-                        const amt = parseFloat(item.amount) || 0;
-                        if (amt > 0) {
-                            const receiver = (item.receiver || '').toLowerCase();
-                            const sender = (item.account || '').toLowerCase();
-                            const desc = (item.description || '').toLowerCase();
-                            
-                            const isBankOrCash = (text) => 
-                                text.includes('bank') || 
-                                text.includes('cash') || 
-                                text.includes('account') || 
-                                text.includes('meb') || 
-                                text.includes('khan') ||
-                                text.includes('hand') ||
-                                text.includes('zenith');
-
-                            const isInternalTransfer = isBankOrCash(receiver) && (isBankOrCash(sender) || desc.includes('transfer') || desc.includes('deposit') || desc.includes('withdraw'));
-
-                            if (!isInternalTransfer) {
-                                allTransactions.push({
-                                    date: item.date || '',
-                                    description: item.description || 'Payment Out',
-                                    sender: formatBankName(item.account || 'Company Account', bankAccountsObj),
-                                    receiver: cleanCustomerName(item.receiver) || formatBankName(item.receiver || 'Expense/Vendor', bankAccountsObj),
-                                    amountReceived: 0,
-                                    amountSend: amt,
-                                    netEffect: -amt
-                                });
-                            }
-                        }
-                    }
-                });
-            }
-
-            if (dbData.customer_ledgers) {
-                Object.keys(dbData.customer_ledgers).forEach(custKey => {
-                    const custTrans = dbData.customer_ledgers[custKey];
-                    if (custTrans && typeof custTrans === 'object') {
-                        Object.keys(custTrans).forEach(tKey => {
-                            const item = custTrans[tKey];
-                            if (item && typeof item === 'object') {
-                                const amountReceived = parseFloat(item.amountReceived) || 0;
-                                const amountSent = parseFloat(item.amount) || 0;
-                                const cleanedCust = cleanCustomerName(item.customer || custKey);
-                                const formattedMethod = formatBankName(item.method || 'Company Account', bankAccountsObj);
-
-                                if (amountReceived > 0) {
-                                    allTransactions.push({
-                                        date: item.date || '',
-                                        description: item.description || 'Payment Received',
-                                        sender: cleanedCust || 'Customer',
-                                        receiver: formattedMethod,
-                                        amountReceived: amountReceived,
-                                        amountSend: 0,
-                                        netEffect: amountReceived
-                                    });
-                                }
-                                if (amountSent > 0) {
-                                    allTransactions.push({
-                                        date: item.date || '',
-                                        description: item.description || 'Fuel/Item Sale',
-                                        sender: 'Company',
-                                        receiver: cleanedCust || 'Customer',
-                                        amountReceived: 0,
-                                        amountSend: amountSent,
-                                        netEffect: -amountSent
-                                    });
-                                }
-                            }
-                        });
-                    }
-                });
-            }
-
-            allTransactions.sort((a, b) => {
-                if (!a.date) return 1;
-                if (!b.date) return -1;
-                return new Date(a.date) - new Date(b.date);
-            });
-
-            if (allTransactions.length > 0) {
-                let index = 1;
-                let runningTotal = 0;
-
-                allTransactions.forEach(t => {
-                    runningTotal += t.netEffect;
-                    const displayDate = formatDateToDisplay(t.date);
-                    const finalReceiver = formatBankName(t.receiver, bankAccountsObj);
-                    const finalSender = formatBankName(t.sender, bankAccountsObj);
-
-                    const row = document.createElement('tr');
-                    row.innerHTML = `
-                        <td class="fw-bold text-center sr-col">${index++}</td>
-                        <td class="date-col">${displayDate}</td>
-                        <td class="desc-col">${t.description}</td>
-                        <td class="receiver-col" data-entity="${finalReceiver}">${finalReceiver}</td>
-                        <td class="sender-col" data-entity="${finalSender}">${finalSender}</td>
-                        <td class="fw-semibold text-success received-col">${t.amountReceived ? t.amountReceived.toLocaleString() : '-'}</td>
-                        <td class="fw-semibold text-danger send-col">${t.amountSend ? t.amountSend.toLocaleString() : '-'}</td>
-                        <td class="fw-bold total-col">${runningTotal.toLocaleString()}</td>
-                    `;
-                    ledgerTableBody.appendChild(row);
-                });
-
-                setupTooltips(customersObj, bankAccountsObj);
-
-            } else {
-                ledgerTableBody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">No transactions found.</td></tr>`;
-            }
-        });
-
-        function setupTooltips(customersObj, bankAccountsObj) {
-            const cells = document.querySelectorAll('.receiver-col, .sender-col');
-            
-            cells.forEach(cell => {
-                const entityName = cell.getAttribute('data-entity');
-                const detailsHtml = getEntityDetails(entityName, customersObj, bankAccountsObj);
-                
-                if (!detailsHtml) {
-                    cell.style.cursor = 'default';
-                    return;
-                }
-
-                cell.style.cursor = 'pointer';
-
-                cell.addEventListener('mouseenter', (e) => {
-                    if (isClickLocked) return;
-                    showTooltip(e, detailsHtml);
-                });
-
-                cell.addEventListener('mousemove', (e) => {
-                    if (isClickLocked) return;
-                    updateTooltipPosition(e);
-                });
-
-                cell.addEventListener('mouseleave', () => {
-                    if (isClickLocked) return;
-                    hideTooltip();
-                });
-
-                cell.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    if (clickTimer) clearTimeout(clickTimer);
-
-                    isClickLocked = true;
-                    showTooltip(e, detailsHtml);
-
-                    clickTimer = setTimeout(() => {
-                        hideTooltip();
-                        isClickLocked = false;
-                    }, 5000);
-                });
-            });
-
-            document.addEventListener('click', () => {
-                if (isClickLocked) {
-                    if (clickTimer) clearTimeout(clickTimer);
-                    hideTooltip();
-                    isClickLocked = false;
-                }
-            });
-        }
-
-        function showTooltip(e, htmlContent) {
-            tooltip.innerHTML = htmlContent;
-            tooltip.style.display = 'block';
-            updateTooltipPosition(e);
-        }
-
-        function updateTooltipPosition(e) {
-            const screenWidth = window.innerWidth;
-            let x = e.pageX + 15;
-            let y = e.pageY + 15;
-            
-            if (x + 280 > screenWidth) {
-                x = e.pageX - 290;
-                if (x < 10) x = 10;
-            }
-            
-            tooltip.style.left = x + 'px';
-            tooltip.style.top = y + 'px';
-        }
-
-        function hideTooltip() {
-            tooltip.style.display = 'none';
-        }
-    </script>
+</script>
 </body>
 </html>
