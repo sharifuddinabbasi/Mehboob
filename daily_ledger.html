@@ -296,7 +296,7 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
                   </select></div>
                 <div class="col-md-4"><label class="form-label">Customer</label><select id="eCustomer" class="form-select"></select></div>
                 <div class="col-md-2"><label class="form-label">Site / Location</label>
-                  <select id="eSite" class="form-select"><option value="">-</option><option>Galaxy Pizza Restaurant</option><option>Nosta Café</option><option>Ice-cream Factory</option></select></div>
+                  <select id="eSite" class="form-select"><option value="">-</option><option>Ice Cream Factory</option><option>Nosta Café</option><option>Panino House</option><option>Nairobi House</option><option>Dakala House</option><option>Ali New House</option></select></div>
                 <div class="col-md-2"><label class="form-label">Invoice No.</label><input id="eInvoice" class="form-control" placeholder="INV-"></div>
                 <div class="col-md-3"><label class="form-label">Account</label><select id="eAccount" class="form-select"></select></div>
                 <div class="col-md-3" id="toAccountWrap" style="display:none"><label class="form-label">To Account</label><select id="eToAccount" class="form-select"></select></div>
@@ -310,8 +310,7 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
               </div>
               <div id="splitWrap" class="row g-2 mt-1" style="display:none">
                 <div class="col-12"><b>Combined group payment split (optional):</b> enter split amounts, or leave blank to save as one combined group entry.</div>
-                <div class="col-md-3"><label class="form-label">Galaxy Pizza / Nosta (CU006) ₦</label><input type="number" id="splitCU006" class="form-control" min="0" step="any"></div>
-                <div class="col-md-3"><label class="form-label">Ice-cream Factory / Nosta (CU007) ₦</label><input type="number" id="splitCU007" class="form-control" min="0" step="any"></div>
+                <div class="col-md-3"><label class="form-label">Ice Cream Factory / Nosta (CU007) ₦</label><input type="number" id="splitCU007" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Panino House (CU024) ₦</label><input type="number" id="splitCU024" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Nosta Coffee (CU028) ₦</label><input type="number" id="splitCU028" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Nairobi House (CU029) ₦</label><input type="number" id="splitCU029" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Dakala House (CU044) ₦</label><input type="number" id="splitCU044" class="form-control" min="0" step="any"></div><div class="col-md-3"><label class="form-label">Ali New House (CU060) ₦</label><input type="number" id="splitCU060" class="form-control" min="0" step="any"></div>
               </div>
               <div id="eMsg" class="mt-2 fw-bold"></div>
               <small>One entry here updates the customer ledger, bank ledger, cash book and expenses automatically. Payer name is saved as an alias of the customer.</small>
@@ -368,7 +367,7 @@ async function load(){
   DATA=await loadNodes(['transactions','customers','bank_accounts','customer_groups']);
   const custs=activeCustomers(DATA.customers);
   $('eCustomer').innerHTML='<option value="">- No Customer -</option>'+
-    '<option value="GROUP:galaxy_nosta">★ COMBINED: Galaxy Pizza + Nosta Café + Ice-cream Factory</option>'+
+    '<option value="GROUP:ice_cream_factory">★ COMBINED GROUP: Ice Cream Factory (Ali bhai) — 6 Ledgers</option>'+
     custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)}</option>`).join('');
   const accts=accountList(DATA.bank_accounts);
   const opts=accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
@@ -397,7 +396,7 @@ function render(){
 function syncForm(){
   const type=$('eType').value;
   $('toAccountWrap').style.display=type==='transfer'?'':'none';
-  $('splitWrap').style.display=$('eCustomer').value==='GROUP:galaxy_nosta'?'':'none';
+  $('splitWrap').style.display=$('eCustomer').value==='GROUP:ice_cream_factory'?'':'none';
 }
 $('eType').addEventListener('change',syncForm);
 $('eCustomer').addEventListener('change',syncForm);
@@ -424,19 +423,21 @@ $('eSave').addEventListener('click',async()=>{
     if(type==='transfer'){base.fromAccountId=accountId;base.toAccountId=$('eToAccount').value;base.direction='out';base.category='Internal Transfer';}
     // allocations (group split or single)
     let allocs=[{code:custCode,amount}];
-    if(custCode==='GROUP:galaxy_nosta'){
-      const s6=parseFloat($('splitCU006').value)||0, s7=parseFloat($('splitCU007').value)||0;
-      if(s6+s7>0){
-        if(Math.abs(s6+s7-amount)>0.01) throw new Error('Split total amount ke barabar hona chahiye');
-        allocs=[{code:'CU006',amount:s6},{code:'CU007',amount:s7}].filter(a=>a.amount>0);
+    if(custCode==='GROUP:ice_cream_factory'){
+      const codes=['CU007','CU024','CU028','CU029','CU044','CU060'];
+      const splits=codes.map(code=>({code,amount:parseFloat($('split'+code).value)||0})).filter(a=>a.amount>0);
+      const splitTotal=splits.reduce((sum,a)=>sum+a.amount,0);
+      if(splitTotal>0){
+        if(Math.abs(splitTotal-amount)>0.01) throw new Error('Split total amount ke barabar hona chahiye');
+        allocs=splits;
       }
     }
     const ids=[];
     for(const a of allocs){
       const rec={...base,amount:a.amount};
-      if(a.code){rec.customerCode=a.code;rec.customerName=a.code.startsWith('GROUP:')?'Galaxy Pizza + Nosta Café + Ice-cream Factory (Combined)':custName(a.code);
+      if(a.code){rec.customerCode=a.code;rec.customerName=a.code.startsWith('GROUP:')?'Ice Cream Factory (Ali bhai) — Combined Group':custName(a.code);
         if(type==='sale')rec.debit=a.amount; if(type==='receipt')rec.credit=a.amount;
-        if(['CU006','CU007'].includes(a.code)||a.code.startsWith('GROUP:'))rec.groupId='galaxy_nosta';}
+        if(['CU007','CU024','CU028','CU029','CU044','CU060'].includes(a.code)||a.code.startsWith('GROUP:'))rec.groupId='ice_cream_factory';}
       const r=await push(ref(db,'transactions'),rec); ids.push(r.key);
       // payer alias
       if(type==='receipt'&&base.payerName&&a.code&&!a.code.startsWith('GROUP:')){
