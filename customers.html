@@ -340,7 +340,7 @@ const $=id=>document.getElementById(id); let DATA=null;
 async function load(){
   DATA=await loadNodes(['transactions','customers','customer_groups']);
   const custs=activeCustomers(DATA.customers);
-  $('customerDropdown').innerHTML='<option value="">- Select Customer -</option>'+
+  $('customerDropdown').innerHTML='<option value="">Select Customer</option>'+
    '<option value="GROUP:ice_cream_factory">★ COMBINED GROUP: Ice Cream Factory (Ali bhai) — 6 Ledgers</option>'+
    custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)} — Outstanding ${fmtN(c.outstanding||0)}</option>`).join('');
   $('customerDropdown').addEventListener('change',render); render();
