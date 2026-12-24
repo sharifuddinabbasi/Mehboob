@@ -292,10 +292,10 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
                             <th class="sr-col">Sr.No.</th>
                             <th class="date-col">Date</th>
                             <th class="desc-col">Description</th>
-                            <th class="rec-col">Amount<br>Received</th>
+                            <th class="rec-col">Debit<br>(Sale)</th><th class="rec-col">Credit<br>(Received)</th>
                             <th class="method-col">Method</th>
                             <th class="acc-col">Account</th>
-                            <th class="rem-col">Total</th>
+                            <th class="rem-col">Balance<br>(Outstanding)</th>
                         </tr>
                     </thead>
                     <tbody id="ledgerTableBody">
@@ -319,225 +319,36 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id); let DATA=null;
+async function load(){
+  DATA=await loadNodes(['transactions','customers','customer_groups']);
+  const custs=activeCustomers(DATA.customers);
+  $('customerDropdown').innerHTML='<option value="">- Select Customer -</option>'+
+   '<option value="GROUP:galaxy_nosta">★ COMBINED GROUP: Galaxy Pizza + Nosta Café + Ice-cream Factory</option>'+
+   custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)} — Outstanding ${fmtN(c.outstanding||0)}</option>`).join('');
+  $('customerDropdown').addEventListener('change',render);
+}
+function render(){
+  const sel=$('customerDropdown').value; const txs=txList(DATA.transactions);
+  let rows=[],title='';
+  if(sel==='GROUP:galaxy_nosta'){ rows=groupRows(txs,{id:'galaxy_nosta',customerCodes:['CU006','CU007']});
+    title='Combined Group Ledger — Galaxy Pizza + Nosta Café + Ice-cream Factory'; }
+  else if(sel){ rows=customerRows(txs,sel);
+    const c=activeCustomers(DATA.customers).find(x=>x.code===sel);
+    title=`[${sel}] ${c?c.name:''}`+(c&&c.payerAliases&&c.payerAliases.length?` — Payer names: ${c.payerAliases.join(', ')}`:''); }
+  $('selectedCustomerTitle').textContent=title||'Customer Ledger';
+  let bal=0;
+  $('ledgerTableBody').innerHTML=rows.map((t,i)=>{ bal+=Number(t.debit||0)-Number(t.credit||0);
+    return `<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
+    <td>${esc(t.description||'')}${t.invoice?` <small>(${esc(t.invoice)})</small>`:''}${t.site?` <small>@ ${esc(t.site)}</small>`:''}${t.customerCode&&sel.startsWith('GROUP')?` <small>[${esc(t.customerCode)}]</small>`:''}</td>
+    <td class="text-end">${t.debit?fmt(t.debit):''}</td><td class="text-end">${t.credit?fmt(t.credit):''}</td>
+    <td>${esc(t.method||'')}</td><td>${esc(t.account||t.payerName||'')}</td><td class="text-end fw-bold">${fmt(bal)}</td></tr>`;}).join('')
+    ||'<tr><td colspan="8" class="text-center py-3">Select a customer.</td></tr>';
+}
+load();
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-
-        const customerDropdown = document.getElementById('customerDropdown');
-        const ledgerSection = document.getElementById('ledgerSection');
-        const selectedCustomerTitle = document.getElementById('selectedCustomerTitle');
-        const ledgerTableBody = document.getElementById('ledgerTableBody');
-
-        let globalDbData = null;
-        let selectedCustomerId = "";
-
-        // Format date from yyyy-mm-dd to dd-mm-yyyy
-        function formatDateToDisplay(dateStr) {
-            if (!dateStr) return '-';
-            const parts = dateStr.split('-');
-            if (parts.length === 3) {
-                return `${parts[2]}-${parts[1]}-${parts[0]}`;
-            }
-            return dateStr;
-        }
-
-        // Helper to separate Method (Cash / Bank / Cheque) and Account detail accurately
-        function extractMethodAndAccount(rawMethod, rawAccount) {
-            const methodVal = (rawMethod || '').trim();
-            const accountVal = (rawAccount || '').trim();
-
-            if (!methodVal && !accountVal) {
-                return { methodType: '-', accountName: '-' };
-            }
-            
-            if (methodVal.toLowerCase() === 'cash' || accountVal.toLowerCase().includes('cash in hand')) {
-                return { methodType: 'Cash', accountName: 'Cash in Hand' };
-            }
-            
-            // Properly map the method and account without mixing them up
-            return { 
-                methodType: methodVal || 'Bank', 
-                accountName: accountVal || '-' 
-            };
-        }
-
-        // Helper to check if a transaction record belongs to the selected customer
-        function isCustomerMatch(item, selectedId, custNameLower, custCodeLower, fullTitleLower) {
-            const itemCustId = item.customerId || item.customerKey || item.customer_id || '';
-            if (itemCustId && itemCustId === selectedId) return true;
-
-            const senderStr = (item.sender || item.customerName || item.customer || item.party || item.name || item.title || '').trim().toLowerCase();
-            if (!senderStr) return false;
-
-            return (custNameLower && senderStr.includes(custNameLower)) ||
-                   (custCodeLower && senderStr.includes(custCodeLower)) ||
-                   (senderStr === fullTitleLower);
-        }
-
-        // 1. Load Customers into Dropdown
-        onValue(ref(db, 'customers'), (snapshot) => {
-            const data = snapshot.val();
-            customerDropdown.innerHTML = '<option value="" selected disabled>-- Select a Customer --</option>';
-            if (data) {
-                Object.keys(data).forEach(key => {
-                    const c = data[key];
-                    const option = document.createElement('option');
-                    option.value = key;
-                    option.textContent = `[${c.code || 'N/A'}] ${c.name}`;
-                    customerDropdown.appendChild(option);
-                });
-            }
-        });
-
-        // 2. Listen to entire database for live updates
-        onValue(ref(db, '/'), (snapshot) => {
-            globalDbData = snapshot.val();
-            if (selectedCustomerId) {
-                renderCustomerLedger();
-            }
-        });
-
-        // 3. Handle Customer Selection
-        customerDropdown.addEventListener('change', (e) => {
-            selectedCustomerId = e.target.value;
-            const selectedText = customerDropdown.options[customerDropdown.selectedIndex].text;
-            if (selectedCustomerId) {
-                ledgerSection.classList.remove('hidden-section');
-                selectedCustomerTitle.innerHTML = `<i class="fa-solid fa-book text-warning"></i> Ledger: <strong>${selectedText}</strong>`;
-                renderCustomerLedger();
-            }
-        });
-
-        // Render Ledger by pulling from customer_ledgers, receipts, and cash_in_hand
-        function renderCustomerLedger() {
-            ledgerTableBody.innerHTML = '';
-            if (!globalDbData || !selectedCustomerId) {
-                ledgerTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">No records found.</td></tr>`;
-                return;
-            }
-
-            const customersMap = globalDbData.customers || {};
-            const currentCust = customersMap[selectedCustomerId];
-            if (!currentCust) return;
-
-            const custNameLower = (currentCust.name || '').trim().toLowerCase();
-            const custCodeLower = (currentCust.code || '').trim().toLowerCase();
-            const fullCustTitleLower = `[${custCodeLower}] ${custNameLower}`;
-
-            let transactions = [];
-
-            // A. Read from customer_ledgers for this customer
-            if (globalDbData.customer_ledgers && globalDbData.customer_ledgers[selectedCustomerId]) {
-                const custLedger = globalDbData.customer_ledgers[selectedCustomerId];
-                Object.keys(custLedger).forEach(tKey => {
-                    const item = custLedger[tKey];
-                    if (item && typeof item === 'object') {
-                        const rec = parseFloat(item.amountReceived || item.received || 0) || 0;
-                        const amt = parseFloat(item.amount || 0) || 0;
-                        const hasMethod = item.method && item.method.trim() !== '' && item.method.trim() !== '-';
-
-                        // Use amountReceived, or fallback to amount if a payment method (like Cash) was explicitly set
-                        const finalRec = rec > 0 ? rec : (hasMethod ? amt : 0);
-
-                        if (finalRec > 0) {
-                            const { methodType, accountName } = extractMethodAndAccount(item.method, item.account);
-                            transactions.push({
-                                date: item.date || '',
-                                description: item.description || 'Payment Received',
-                                amountReceived: finalRec,
-                                method: methodType,
-                                account: accountName
-                            });
-                        }
-                    }
-                });
-            }
-
-            // B. Read from `receipts` matching this customer
-            if (globalDbData.receipts) {
-                Object.keys(globalDbData.receipts).forEach(rKey => {
-                    const item = globalDbData.receipts[rKey];
-                    if (item && typeof item === 'object') {
-                        if (isCustomerMatch(item, selectedCustomerId, custNameLower, custCodeLower, fullCustTitleLower)) {
-                            const rec = parseFloat(item.amountReceived || item.received || item.credit || item.amount || 0) || 0;
-                            if (rec > 0) {
-                                const { methodType, accountName } = extractMethodAndAccount(item.method, item.receiver || item.account);
-                                transactions.push({
-                                    date: item.date || '',
-                                    description: item.description || item.particulars || 'Receipt Entry',
-                                    amountReceived: rec,
-                                    method: methodType,
-                                    account: accountName
-                                });
-                            }
-                        }
-                    }
-                });
-            }
-
-            // C. Read from `cash_in_hand` matching this customer
-            if (globalDbData.cash_in_hand) {
-                Object.keys(globalDbData.cash_in_hand).forEach(cKey => {
-                    const item = globalDbData.cash_in_hand[cKey];
-                    if (item && typeof item === 'object') {
-                        if (isCustomerMatch(item, selectedCustomerId, custNameLower, custCodeLower, fullCustTitleLower)) {
-                            const rec = parseFloat(item.amountReceived || item.received || item.deposit || item.amount || 0) || 0;
-                            if (rec > 0) {
-                                transactions.push({
-                                    date: item.date || '',
-                                    description: item.description || item.particulars || 'Cash Received',
-                                    amountReceived: rec,
-                                    method: 'Cash',
-                                    account: 'Cash in Hand'
-                                });
-                            }
-                        }
-                    }
-                });
-            }
-
-            // Sort chronologically by Date
-            transactions.sort((a, b) => {
-                if (!a.date) return 1;
-                if (!b.date) return -1;
-                return new Date(a.date) - new Date(b.date);
-            });
-
-            if (transactions.length > 0) {
-                let runningTotal = 0;
-                let index = 1;
-
-                transactions.forEach(item => {
-                    runningTotal += item.amountReceived;
-
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td class="sr-col fw-bold">${index++}</td>
-                        <td class="date-col">${formatDateToDisplay(item.date)}</td>
-                        <td class="desc-col">${item.description}</td>
-                        <td class="rec-col text-success fw-semibold">${item.amountReceived ? item.amountReceived.toLocaleString() : '-'}</td>
-                        <td class="method-col fw-semibold">${item.method}</td>
-                        <td class="acc-col">${item.account}</td>
-                        <td class="rem-col fw-bold">${runningTotal.toLocaleString()}</td>
-                    `;
-                    ledgerTableBody.appendChild(tr);
-                });
-            } else {
-                ledgerTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">No transactions found for this customer.</td></tr>`;
-            }
-        }
-    </script>
+</script>
 </body>
 </html>
