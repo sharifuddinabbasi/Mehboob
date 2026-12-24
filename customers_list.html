@@ -317,88 +317,34 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, push, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id); let DATA=null;
+async function load(){
+  DATA=await loadNodes(['customers','transactions']);
+  const txs=txList(DATA.transactions);
+  const custs=activeCustomers(DATA.customers);
+  $('customerTableBody').innerHTML=custs.map((c,i)=>{
+    const bal=customerBalance(txs,c.code);
+    return `<tr><td class="text-center">${i+1}</td><td>${esc(c.code)}</td>
+    <td>${esc(c.name)}${c.groupId?' <span class="badge bg-warning text-dark">Combined Group</span>':''}
+      ${c.payerAliases&&c.payerAliases.length?`<br><small>Payer: ${esc(c.payerAliases.join(', '))}</small>`:''}
+      <br><small>Outstanding: <b>${fmtN(bal)}</b></small></td>
+    <td>${esc(c.cell||c.phone||'')}</td><td>${esc(c.address||'')}</td>
+    <td class="text-center"><button class="btn btn-sm btn-primary" onclick="editCust('${c.key}')">Edit</button></td></tr>`;}).join('');
+}
+window.editCust=key=>{ const c=DATA.customers[key]; if(!c)return;
+  $('editKey').value=key;$('custCode').value=c.code||'';$('custName').value=c.name||'';
+  $('custCell').value=c.cell||c.phone||'';$('custAddress').value=c.address||'';
+  if($('formTitle'))$('formTitle').textContent='Edit Customer'; window.scrollTo(0,0); };
+$('customerForm').addEventListener('submit',async e=>{ e.preventDefault();
+  const rec={code:$('custCode').value.trim(),name:$('custName').value.trim(),
+    cell:$('custCell').value.trim(),phone:$('custCell').value.trim(),address:$('custAddress').value.trim(),active:true};
+  const key=$('editKey').value;
+  if(key) await update(ref(db,'customers/'+key),rec); else await push(ref(db,'customers'),rec);
+  e.target.reset(); $('editKey').value=''; load(); });
+load();
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-
-        const customerForm = document.getElementById('customerForm');
-        const customerTableBody = document.getElementById('customerTableBody');
-
-        customerForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const editKey = document.getElementById('editKey').value;
-            const code = document.getElementById('custCode').value;
-            const name = document.getElementById('custName').value;
-            const cell = document.getElementById('custCell').value;
-            const address = document.getElementById('custAddress').value;
-
-            const customerData = { code, name, cell, address };
-
-            if (editKey === "") {
-                const newRef = push(ref(db, 'customers'));
-                set(newRef, customerData).then(() => { customerForm.reset(); }).catch((err) => alert(err.message));
-            } else {
-                set(ref(db, 'customers/' + editKey), customerData).then(() => {
-                    customerForm.reset();
-                    document.getElementById('editKey').value = "";
-                    document.getElementById('formTitle').innerHTML = '<i class="fa-solid fa-user-plus"></i> Add New Customer';
-                    document.getElementById('saveBtn').innerHTML = '<i class="fa-solid fa-save"></i> Save Customer';
-                }).catch((err) => alert(err.message));
-            }
-        });
-
-        onValue(ref(db, 'customers'), (snapshot) => {
-            const data = snapshot.val();
-            customerTableBody.innerHTML = '';
-            if (data) {
-                let index = 1;
-                Object.keys(data).forEach((key) => {
-                    const c = data[key];
-                    customerTableBody.innerHTML += `<tr>
-                        <td class="fw-bold">${index++}</td>
-                        <td><strong>${c.code}</strong></td>
-                        <td class="name-col">${c.name}</td>
-                        <td style="white-space: nowrap;">${c.cell || '-'}</td>
-                        <td class="address-col">${c.address || '-'}</td>
-                        <td class="text-center" style="white-space: nowrap;">
-                            <div class="d-flex flex-column gap-1">
-                                <button class="btn btn-warning btn-sm text-dark px-2 py-0 fw-semibold" onclick="editCustomer('${key}', '${c.code}', '${c.name}', '${c.cell || ''}', '${c.address || ''}')">Edit</button>
-                                <button class="btn btn-danger btn-sm px-2 py-0 fw-semibold" onclick="deleteCustomer('${key}')">Del</button>
-                            </div>
-                        </td>
-                    </tr>`;
-                });
-            } else {
-                customerTableBody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">No customers found.</td></tr>`;
-            }
-        });
-
-        window.deleteCustomer = (key) => {
-            if (confirm("Delete this customer?")) remove(ref(db, 'customers/' + key));
-        };
-
-        window.editCustomer = (key, code, name, cell, address) => {
-            document.getElementById('editKey').value = key;
-            document.getElementById('custCode').value = code;
-            document.getElementById('custName').value = name;
-            document.getElementById('custCell').value = cell;
-            document.getElementById('custAddress').value = address;
-            document.getElementById('formTitle').innerHTML = '<i class="fa-solid fa-user-pen"></i> Edit Customer';
-            document.getElementById('saveBtn').innerHTML = '<i class="fa-solid fa-sync"></i> Update Customer';
-            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-        };
-    </script>
+</script>
 </body>
 </html>
