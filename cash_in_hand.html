@@ -299,110 +299,19 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
 
     <!-- Firebase SDK & Logic -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id);
+(async()=>{ const DATA=await loadNodes(['transactions']);
+  const rows=accountRows(txList(DATA.transactions),'cash'); let bal=0;
+  $('cashTableBody').innerHTML=rows.map((t,i)=>{ const d=accountDelta(t,'cash'); bal+=d;
+    return `<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
+    <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(t.payerName||t.receiver||t.customerName||'')}</td>
+    <td class="text-end">${d>0?fmt(d):''}</td><td class="text-end">${d<0?fmt(-d):''}</td>
+    <td class="text-end fw-bold">${fmt(bal)}</td></tr>`;}).join('')
+    ||'<tr><td colspan="7" class="text-center py-3">No records.</td></tr>';
+})();
 
-        const db = getDatabase(initializeApp(firebaseConfig));
-        const cashTableBody = document.getElementById('cashTableBody');
-
-        function formatDateToDisplay(dateStr) {
-            if (!dateStr) return '-';
-            const parts = dateStr.split('-');
-            return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : dateStr;
-        }
-
-        onValue(ref(db, '/'), (snapshot) => {
-            const dbData = snapshot.val();
-            cashTableBody.innerHTML = '';
-            if (!dbData) { 
-                cashTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">No cash transactions found.</td></tr>`; 
-                return; 
-            }
-
-            let transactions = [];
-            const isCashAcc = (acc) => (acc || '').toLowerCase().includes('cash');
-
-            // 1. Receipts (Cash In)
-            if (dbData.receipts) {
-                Object.keys(dbData.receipts).forEach(k => {
-                    const item = dbData.receipts[k];
-                    if (item && isCashAcc(item.account) && (parseFloat(item.amount) || 0) > 0) {
-                        transactions.push({ 
-                            date: item.date || '', 
-                            description: item.description || 'Receipt', 
-                            party: item.customer || '-', 
-                            cashIn: parseFloat(item.amount), 
-                            cashOut: 0 
-                        });
-                    }
-                });
-            }
-
-            // 2. Payments
-            if (dbData.payments) {
-                Object.keys(dbData.payments).forEach(k => {
-                    const item = dbData.payments[k];
-                    if (item && (parseFloat(item.amount) || 0) > 0) {
-                        const acc = (item.account || '').toLowerCase();
-                        const receiver = (item.receiver || '').toLowerCase();
-                        const amt = parseFloat(item.amount);
-
-                        // Case A: Withdraw from Bank to Cash -> Cash In
-                        if (!acc.includes('cash') && receiver.includes('cash')) {
-                            transactions.push({ 
-                                date: item.date || '', 
-                                description: item.description || 'Cash Withdrawal', 
-                                party: item.account || 'Bank', 
-                                cashIn: amt, 
-                                cashOut: 0 
-                            });
-                        }
-                        // Case B: Cash Paid out -> Cash Out
-                        else if (acc.includes('cash')) {
-                            transactions.push({ 
-                                date: item.date || '', 
-                                description: item.description || 'Payment Expense', 
-                                party: item.receiver || '-', 
-                                cashIn: 0, 
-                                cashOut: amt 
-                            });
-                        }
-                    }
-                });
-            }
-
-            transactions.sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
-
-            if (transactions.length > 0) {
-                let runningBalance = 0, index = 1;
-                transactions.forEach(t => {
-                    runningBalance += (t.cashIn - t.cashOut);
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td class="fw-bold text-center sr-col">${index++}</td>
-                        <td class="date-col">${formatDateToDisplay(t.date)}</td>
-                        <td class="desc-col">${t.description}</td>
-                        <td class="party-col">${t.party}</td>
-                        <td class="fw-semibold text-success in-col">${t.cashIn ? t.cashIn.toLocaleString() : '-'}</td>
-                        <td class="fw-semibold text-danger out-col">${t.cashOut ? t.cashOut.toLocaleString() : '-'}</td>
-                        <td class="fw-bold balance-col">${runningBalance.toLocaleString()}</td>
-                    `;
-                    cashTableBody.appendChild(tr);
-                });
-            } else {
-                cashTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">No cash transactions found.</td></tr>`;
-            }
-        });
-    </script>
+</script>
 </body>
 </html>
