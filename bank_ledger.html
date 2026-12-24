@@ -319,218 +319,29 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
 
     <!-- Firebase SDK & Logic -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
-            authDomain: "khan-petroleum-service-abuja.firebaseapp.com",
-            projectId: "khan-petroleum-service-abuja",
-            storageBucket: "khan-petroleum-service-abuja.firebasestorage.app",
-            messagingSenderId: "337162512372",
-            appId: "1:337162512372:web:b6f0f2be3a6d0ee7163ba1",
-            measurementId: "G-GVB8XSJNJX"
-        };
+const $=id=>document.getElementById(id); let DATA=null;
+async function load(){
+  DATA=await loadNodes(['transactions','bank_accounts']);
+  const accts=accountList(DATA.bank_accounts);
+  $('bankDropdown').innerHTML=accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}${a.accNo?' — '+esc(a.accNo):''}</option>`).join('');
+  $('bankDropdown').addEventListener('change',render); render();
+}
+function render(){
+  const aid=$('bankDropdown').value; const txs=txList(DATA.transactions);
+  const rows=accountRows(txs,aid); let bal=0;
+  const acct=accountList(DATA.bank_accounts).find(a=>a.accountId===aid);
+  $('selectedBankTitle').textContent=acct?acctLabel(acct):'Bank Ledger';
+  $('bankTableBody').innerHTML=rows.map((t,i)=>{ const d=accountDelta(t,aid); bal+=d;
+    return `<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
+    <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(t.payerName||t.receiver||t.customerName||'')}</td>
+    <td class="text-end">${d>0?fmt(d):''}</td><td class="text-end">${d<0?fmt(-d):''}</td>
+    <td class="text-end fw-bold">${fmt(bal)}</td></tr>`;}).join('')
+    ||'<tr><td colspan="7" class="text-center py-3">No records.</td></tr>';
+}
+load();
 
-        const app = initializeApp(firebaseConfig);
-        const db = getDatabase(app);
-
-        const bankDropdown = document.getElementById('bankDropdown');
-        const ledgerSection = document.getElementById('ledgerSection');
-        const selectedBankTitle = document.getElementById('selectedBankTitle');
-        const bankTableBody = document.getElementById('bankTableBody');
-
-        let globalDbData = null;
-        let selectedBankName = "";
-
-        function formatDateToDisplay(dateStr) {
-            if (!dateStr) return '-';
-            const parts = dateStr.split('-');
-            if (parts.length === 3) {
-                return `${parts[2]}-${parts[1]}-${parts[0]}`;
-            }
-            return dateStr;
-        }
-
-        // 1. Load Bank Accounts into Dropdown (Skipping the very first account index 0)
-        onValue(ref(db, 'bank_accounts'), (snapshot) => {
-            const data = snapshot.val();
-            bankDropdown.innerHTML = '<option value="" selected disabled>-- Select Bank Account --</option>';
-            if (data) {
-                const keys = Object.keys(data);
-                for (let i = 1; i < keys.length; i++) {
-                    const key = keys[i];
-                    const b = data[key];
-                    const fullTitle = `${b.title} (${b.bankName})`;
-                    const option = document.createElement('option');
-                    option.value = fullTitle;
-                    option.textContent = fullTitle;
-                    bankDropdown.appendChild(option);
-                }
-            }
-        });
-
-        // 2. Listen to Database Live Updates
-        onValue(ref(db, '/'), (snapshot) => {
-            globalDbData = snapshot.val();
-            if (selectedBankName) {
-                renderBankLedger();
-            }
-        });
-
-        // 3. Handle Bank Selection
-        bankDropdown.addEventListener('change', (e) => {
-            selectedBankName = e.target.value;
-            if (selectedBankName) {
-                ledgerSection.classList.remove('hidden-section');
-                selectedBankTitle.innerHTML = `<i class="fa-solid fa-book text-warning"></i> Transactions for: <strong>${selectedBankName}</strong>`;
-                renderBankLedger();
-            }
-        });
-
-        // Render Bank Ledger Transactions
-        function renderBankLedger() {
-            bankTableBody.innerHTML = '';
-            if (!globalDbData) return;
-
-            let transactions = [];
-            const searchName = selectedBankName.trim().toLowerCase();
-            const isCashAccountSelected = searchName.includes('cash') || searchName === '';
-
-            if (isCashAccountSelected) {
-                const isCashAcc = (acc) => (acc || '').toLowerCase().includes('cash');
-
-                if (globalDbData.receipts) {
-                    Object.keys(globalDbData.receipts).forEach(rKey => {
-                        const item = globalDbData.receipts[rKey];
-                        if (item && isCashAcc(item.account) && (parseFloat(item.amount) || 0) > 0) {
-                            transactions.push({
-                                date: item.date || '',
-                                description: item.description || 'Receipt Cash',
-                                party: item.customer || '-',
-                                deposit: parseFloat(item.amount),
-                                withdraw: 0
-                            });
-                        }
-                    });
-                }
-
-                if (globalDbData.payments) {
-                    Object.keys(globalDbData.payments).forEach(pKey => {
-                        const item = globalDbData.payments[pKey];
-                        if (item && (parseFloat(item.amount) || 0) > 0) {
-                            const acc = (item.account || '').toLowerCase();
-                            const receiver = (item.receiver || '').toLowerCase();
-                            const amt = parseFloat(item.amount);
-
-                            if (!acc.includes('cash') && receiver.includes('cash')) {
-                                transactions.push({
-                                    date: item.date || '',
-                                    description: item.description || 'Cash Withdrawal',
-                                    party: item.account || 'Bank',
-                                    deposit: amt,
-                                    withdraw: 0
-                                });
-                            } else if (acc.includes('cash')) {
-                                transactions.push({
-                                    date: item.date || '',
-                                    description: item.description || 'Payment Expense',
-                                    party: item.receiver || '-',
-                                    deposit: 0,
-                                    withdraw: amt
-                                });
-                            }
-                        }
-                    });
-                }
-            } else {
-                // Receipts into this Bank Account
-                if (globalDbData.receipts) {
-                    Object.keys(globalDbData.receipts).forEach(rKey => {
-                        const item = globalDbData.receipts[rKey];
-                        if (item && typeof item === 'object') {
-                            const accStr = (item.account || item.receiver || '').trim().toLowerCase();
-                            if (accStr && (accStr.includes(searchName) || searchName.includes(accStr))) {
-                                const amt = parseFloat(item.amount) || 0;
-                                if (amt > 0) {
-                                    transactions.push({
-                                        date: item.date || '',
-                                        description: item.description || 'Receipt Deposit',
-                                        party: item.customer || '-',
-                                        deposit: amt,
-                                        withdraw: 0
-                                    });
-                                }
-                            }
-                        }
-                    });
-                }
-
-                // Payments from OR Transfers into this Bank Account
-                if (globalDbData.payments) {
-                    Object.keys(globalDbData.payments).forEach(pKey => {
-                        const item = globalDbData.payments[pKey];
-                        if (item && typeof item === 'object') {
-                            const amt = parseFloat(item.amount) || 0;
-                            if (amt > 0) {
-                                const fromAccStr = (item.account || item.sender || '').trim().toLowerCase();
-                                const toRecStr = (item.receiver || '').trim().toLowerCase();
-
-                                // 1. If money was sent OUT from this bank account
-                                if (fromAccStr && (fromAccStr.includes(searchName) || searchName.includes(fromAccStr))) {
-                                    transactions.push({
-                                        date: item.date || '',
-                                        description: item.description || 'Payment Out',
-                                        party: item.receiver || '-',
-                                        deposit: 0,
-                                        withdraw: amt
-                                    });
-                                }
-
-                                // 2. If money was transferred IN to this bank account (as receiver)
-                                if (toRecStr && (toRecStr.includes(searchName) || searchName.includes(toRecStr))) {
-                                    transactions.push({
-                                        date: item.date || '',
-                                        description: item.description || 'Bank Transfer In',
-                                        party: item.account || item.sender || '-',
-                                        deposit: amt,
-                                        withdraw: 0
-                                    });
-                                }
-                            }
-                        }
-                    });
-                }
-            }
-
-            transactions.sort((a, b) => {
-                if (!a.date) return 1;
-                if (!b.date) return -1;
-                return new Date(a.date) - new Date(b.date);
-            });
-
-            if (transactions.length > 0) {
-                let runningBalance = 0;
-                let index = 1;
-
-                transactions.forEach(t => {
-                    runningBalance += (t.deposit - t.withdraw);
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td class="text-center fw-bold sr-col">${index++}</td>
-                        <td class="text-center date-col">${formatDateToDisplay(t.date)}</td>
-                        <td class="desc-col">${t.description}</td>
-                        <td class="party-col">${t.party}</td>
-                        <td class="text-end text-success fw-semibold deposit-col">${t.deposit ? t.deposit.toLocaleString() : '-'}</td>
-                        <td class="text-end text-danger fw-semibold withdraw-col">${t.withdraw ? t.withdraw.toLocaleString() : '-'}</td>
-                        <td class="text-end fw-bold balance-col">${runningBalance.toLocaleString()}</td>
-                    `;
-                    bankTableBody.appendChild(tr);
-                });
-            } else {
-                bankTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">No transactions found for this account.</td></tr>`;
-            }
-        }
-    </script>
+</script>
 </body>
 </html>
