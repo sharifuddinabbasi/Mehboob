@@ -309,7 +309,6 @@ html body .card .card-header .badge.bg-warning{background:#ffc107!important;}
                     <label for="filterEndDate" class="form-label fw-bold mb-1" style="color:#f6c453;font-size:13px;">End Date</label>
                     <input type="date" id="filterEndDate" class="form-control form-control-sm fw-semibold" style="color:#0a1f44;">
                 </div>
-                <button type="button" id="filterUpdateBtn" class="btn btn-sm fw-bold px-4" style="background:linear-gradient(135deg,#f6c453,#d99a1f);color:#0a1f44;border:none;border-radius:50px;height:31px;">Update</button>
             </div>
             <div id="filterInfo" class="mt-1" style="color:#ffe9a8;font-size:12px;"></div>
         </div>
@@ -438,9 +437,8 @@ load();
         var TBODY_ID = "receiptsTableBody", DATE_COL = 1;
         var startEl = document.getElementById('filterStartDate');
         var endEl = document.getElementById('filterEndDate');
-        var btn = document.getElementById('filterUpdateBtn');
         var info = document.getElementById('filterInfo');
-        if(!startEl || !endEl || !btn) return;
+        if(!startEl || !endEl) return;
         function pad(n){ return (n<10?'0':'')+n; }
         var now = new Date();
         var first = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -475,7 +473,10 @@ load();
             });
             if(info) info.textContent = total ? ('Showing ' + shown + ' of ' + total + ' records') : '';
         }
-        btn.addEventListener('click', applyFilter);
+        startEl.addEventListener('change', applyFilter);
+        startEl.addEventListener('input', applyFilter);
+        endEl.addEventListener('change', applyFilter);
+        endEl.addEventListener('input', applyFilter);
         var tbody = document.getElementById(TBODY_ID);
         if(tbody && window.MutationObserver){
             var timer = null;
