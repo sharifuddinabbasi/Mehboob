@@ -280,7 +280,7 @@ html body .card label,html body .card .form-label,html body .card p{color:#1d2c4
         </div>
 
         <!-- Bank Transactions Table Section -->
-        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4 hidden-section" id="ledgerSection">
+        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4" id="ledgerSection">
             <div class="card-header bg-dark text-white py-3">
                 <h5 class="mb-0 text-truncate" id="selectedBankTitle"><i class="fa-solid fa-book text-warning"></i> Bank Transactions</h5>
             </div>
@@ -325,14 +325,19 @@ const $=id=>document.getElementById(id); let DATA=null;
 async function load(){
   DATA=await loadNodes(['transactions','bank_accounts']);
   const accts=accountList(DATA.bank_accounts);
-  $('bankDropdown').innerHTML=accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}${a.accNo?' — '+esc(a.accNo):''}</option>`).join('');
+  $('bankDropdown').innerHTML='<option value="">-- Select Bank Account --</option>'+
+    accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}${a.accNo?' — '+esc(a.accNo):''}</option>`).join('');
+  $('bankDropdown').value='kps_zenith';
   $('bankDropdown').addEventListener('change',render); render();
 }
 function render(){
+  $('ledgerSection').classList.remove('hidden-section');
   const aid=$('bankDropdown').value; const txs=txList(DATA.transactions);
+  if(!aid){ $('selectedBankTitle').textContent='Bank Ledger — select an account above';
+    $('bankTableBody').innerHTML='<tr><td colspan="7" class="text-center py-3">Select a bank account above to view its ledger.</td></tr>'; return; }
   const rows=accountRows(txs,aid); let bal=0;
   const acct=accountList(DATA.bank_accounts).find(a=>a.accountId===aid);
-  $('selectedBankTitle').textContent=acct?acctLabel(acct):'Bank Ledger';
+  $('selectedBankTitle').textContent=(acct?acctLabel(acct):'Bank Ledger')+' — Balance: '+fmtN(accountBalance(txs,aid));
   $('bankTableBody').innerHTML=rows.map((t,i)=>{ const d=accountDelta(t,aid); bal+=d;
     return `<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
     <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(t.payerName||t.receiver||t.customerName||'')}</td>
