@@ -341,8 +341,12 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
-async function load(){
-  DATA=await loadNodes(['bank_accounts','transactions']);
+async function load(force){
+  DATA=await loadNodes(['bank_accounts','transactions'],
+    fresh=>{ DATA=fresh; render(); }, {forceFresh:!!force});
+  render();
+}
+function render(){
   const txs=txList(DATA.transactions);
   $('bankTableBody').innerHTML=accountList(DATA.bank_accounts).map((a,i)=>`<tr>
     <td class="text-center">${i+1}</td><td>${esc(a.title)}<br><small>Balance: <b>${fmtN(accountBalance(txs,a.accountId))}</b></small></td>
@@ -357,7 +361,7 @@ $('bankForm').addEventListener('submit',async e=>{ e.preventDefault();
   const key=$('bankEditKey').value;
   if(key) await update(ref(db,'bank_accounts/'+key),rec);
   else await push(ref(db,'bank_accounts'),{...rec,accountId:'acct_'+Date.now(),type:'bank'});
-  e.target.reset(); $('bankEditKey').value=''; load(); });
+  e.target.reset(); $('bankEditKey').value=''; load(true); });
 load();
 
 </script>
