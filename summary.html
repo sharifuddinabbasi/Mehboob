@@ -343,12 +343,21 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null,lastText='';
-async function load(){
-  DATA=await loadNodes(['transactions','customers','bank_accounts','other_ledgers','evidence']);
-  $('sDate').value=todayISO(); $('sMonth').value=todayISO().slice(0,7);
+let summaryListenerAdded=false;
+function fillOtherSelect(){
+  const cur=$('oSelect').value;
   const others=DATA.other_ledgers||{};
   $('oSelect').innerHTML=Object.entries(others).map(([k,v])=>`<option value="${esc(k)}">${esc(v.title||k)}</option>`).join('');
-  $('oSelect').addEventListener('change',renderOther); renderOther(); render();
+  if(cur)$('oSelect').value=cur;
+}
+async function load(force){
+  DATA=await loadNodes(['transactions','customers','bank_accounts','other_ledgers','evidence'],
+    fresh=>{ DATA=fresh; fillOtherSelect(); renderOther(); render(); }, {forceFresh:!!force});
+  if(!$('sDate').value)$('sDate').value=todayISO();
+  if(!$('sMonth').value)$('sMonth').value=todayISO().slice(0,7);
+  fillOtherSelect();
+  if(!summaryListenerAdded){ $('oSelect').addEventListener('change',renderOther); summaryListenerAdded=true; }
+  renderOther(); render();
 }
 function period(){
   if($('sMode').value==='daily'){const d=$('sDate').value||todayISO();return{from:d,to:d,label:dateDisp(d)};}
