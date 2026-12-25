@@ -367,7 +367,7 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 
     <!-- Firebase SDK & Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,putCachedRecord,removeCachedRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,saveNewRecord,updateRecord,deleteRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 const GROUP_CODES=['CU007','CU024','CU028','CU029','CU044','CU060'];
@@ -395,7 +395,7 @@ function render(){
    <td>${esc(t.method||'')}</td><td>${esc(t.account||(t.type==='sale'?'Credit Sale':''))}</td>
    <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
 }
-window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); await removeCachedRecord('transactions',id); load(true); } };
+window.delTx=async id=>{ if(confirm('Delete this entry?')){ await deleteRecord('transactions',id); load(true); } };
 function syncForm(){ $('rSplitWrap').style.display=$('rCustomer').value==='GROUP:ice_cream_factory'?'':'none'; }
 $('rCustomer').addEventListener('change',syncForm);
 $('rSave').addEventListener('click',async()=>{
@@ -425,24 +425,25 @@ $('rSave').addEventListener('click',async()=>{
         allocs=splits;
       }
     }
-    const ids=[];
+    const ids=[]; let allOnline=true;
     for(const a of allocs){
       const rec={...base,amount:a.amount,customerCode:a.code,
         customerName:a.code.startsWith('GROUP:')?'Ice Cream Factory (Ali bhai) — Combined Group':custName(a.code)};
       if(type==='sale')rec.debit=a.amount; if(type==='receipt')rec.credit=a.amount;
       if(GROUP_CODES.includes(a.code)||a.code.startsWith('GROUP:'))rec.groupId='ice_cream_factory';
-      const r=await push(ref(db,'transactions'),rec); ids.push(r.key);
-      await putCachedRecord('transactions',r.key,rec);
+      const saved=await saveNewRecord('transactions',rec); ids.push(saved.key);
+      if(!saved.online) allOnline=false;
       if(type==='receipt'&&base.payerName&&!a.code.startsWith('GROUP:')){
         const c=custs.find(x=>x.code===a.code);
         if(c){const aliases=new Set(c.payerAliases||[]); if(!aliases.has(base.payerName)){aliases.add(base.payerName);
-          await update(ref(db,'customers/'+c.key),{payerAliases:[...aliases]});
-          await putCachedRecord('customers',c.key,{payerAliases:[...aliases]},true);}}
+          await updateRecord('customers',c.key,{payerAliases:[...aliases]});}}
       }
     }
     const files=$('rEvidence').files;
     if(files&&files.length) await saveEvidence(ids[0],files);
-    msg.textContent='✓ Entry save ho gayi. Daily ledger, customer ledger, bank/cash aur summary update ho gaye.';
+    msg.textContent=allOnline
+      ? '✓ Entry save ho gayi. Daily ledger, customer ledger, bank/cash aur summary update ho gaye.'
+      : '✓ Offline: entry mobile mein save ho gayi hai. Online hote hi Firebase mein chali jayegi.';
     $('rAmount').value='';$('rDesc').value='';$('rPayer').value='';$('rInvoice').value='';$('rEvidence').value='';
     GROUP_CODES.forEach(code=>$('split'+code).value='');
     await load(true);
@@ -506,5 +507,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 window.addEventListener('load',setup);
 setTimeout(setup,400); setTimeout(setup,1500);
 })();
-</script></body>
+</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+</body>
 </html>
