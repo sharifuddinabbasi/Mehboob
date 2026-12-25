@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kps-cache-v21';
+const CACHE_NAME = 'kps-cache-v22';
 const urlsToCache = [
   'index.html',
   'manifest.json',
@@ -31,7 +31,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.mode === 'navigate' || event.request.url.endsWith('.html')) {
+  if (event.request.mode === 'navigate' || event.request.url.endsWith('.html') || event.request.url.endsWith('.js')) {
     event.respondWith(
       fetch(event.request).catch(() => caches.match(event.request))
     );
