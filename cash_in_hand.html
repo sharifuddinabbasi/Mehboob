@@ -331,8 +331,13 @@ body>.container-fluid>.card{margin-bottom:8px!important}
     <script type="module">
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,partyForAccount} from './kps.js';
 
-const $=id=>document.getElementById(id);
-(async()=>{ const DATA=await loadNodes(['transactions','bank_accounts']);
+const $=id=>document.getElementById(id); let DATA=null;
+async function load(force){
+  DATA=await loadNodes(['transactions','bank_accounts'],
+    fresh=>{ DATA=fresh; render(); }, {forceFresh:!!force});
+  render();
+}
+function render(){
   const txs=txList(DATA.transactions);
   const rows=accountRows(txs,'cash'); let bal=0;
   $('cashTitle').textContent='Cash in Hand / Petty Cash — Balance: '+fmtN(accountBalance(txs,'cash'));
@@ -342,7 +347,8 @@ const $=id=>document.getElementById(id);
     <td class="text-end">${d>0?fmt(d):''}</td><td class="text-end">${d<0?fmt(-d):''}</td>
     <td class="text-end fw-bold">${fmt(bal)}</td></tr>`;}).join('')
     ||'<tr><td colspan="7" class="text-center py-3">No records.</td></tr>';
-})();
+}
+load();
 
 </script>
 <!-- Date Range Filter Logic -->
