@@ -368,7 +368,7 @@ body>.container-fluid,body>.container{margin-top:6px!important;padding-top:0!imp
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,saveNewRecord,updateRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,saveNewRecord,updateRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,deleteRecord} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 async function load(force){
@@ -386,12 +386,16 @@ function render(){
       ${c.payerAliases&&c.payerAliases.length?`<br><small>Payer: ${esc(c.payerAliases.join(', '))}</small>`:''}
       <br><small>Outstanding: <b>${fmtN(bal)}</b></small></td>
     <td>${esc(c.cell||c.phone||'')}</td><td>${esc(c.address||'')}</td>
-    <td class="text-center"><button class="btn btn-sm btn-primary" onclick="editCust('${c.key}')">Edit</button></td></tr>`;}).join('');
+    <td class="text-center"><button class="btn btn-sm btn-primary d-block mx-auto" onclick="editCust('${c.key}')">Edit</button><button class="btn btn-sm btn-danger d-block mx-auto mt-1" onclick="delCust('${c.key}')">Delete</button></td></tr>`;}).join('');
 }
 window.editCust=key=>{ const c=DATA.customers[key]; if(!c)return;
   $('editKey').value=key;$('custCode').value=c.code||'';$('custName').value=c.name||'';
   $('custCell').value=c.cell||c.phone||'';$('custAddress').value=c.address||'';
-  if($('formTitle'))$('formTitle').textContent='Edit Customer'; window.scrollTo(0,0); };
+  if($('formTitle'))$('formTitle').textContent='Edit Customer'; $('formTitle').scrollIntoView({behavior:'smooth',block:'start'}); };
+window.delCust=async key=>{ const c=DATA.customers[key]; if(!c)return;
+  const n=txList(DATA.transactions).filter(t=>t.customerCode===c.code||t.customer===c.code||t.customerName===c.name).length;
+  if(!confirm('Delete customer "'+(c.name||c.code)+'"?'+(n?'\nWarning: '+n+' ledger entries exist for this customer. Entries will stay, only the customer will be deleted.':'')+'\nThis cannot be undone.'))return;
+  await deleteRecord('customers',key); delete DATA.customers[key]; render(); load(true); };
 $('customerForm').addEventListener('submit',async e=>{ e.preventDefault();
   const rec={code:$('custCode').value.trim(),name:$('custName').value.trim(),
     cell:$('custCell').value.trim(),phone:$('custCell').value.trim(),address:$('custAddress').value.trim(),active:true};
@@ -442,5 +446,15 @@ window.addEventListener('load',setup);
 setTimeout(setup,400); setTimeout(setup,1500);
 })();
 </script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
-</body>
+<style id="list-page-scroll-v1">
+html,body{height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:auto!important}
+body{display:block!important}
+body>.container-fluid{display:block!important;overflow:visible!important;min-height:0!important}
+body>.container-fluid>.card{margin-bottom:10px!important}
+.fz-list{display:block!important;overflow:visible!important}
+.fz-list .table-responsive{max-height:58dvh!important;overflow:auto!important;-webkit-overflow-scrolling:touch}
+.fz-fixed,.fz-entry{display:block!important;overflow:visible!important;max-height:none!important}
+.fz-entry>.card-body{overflow:visible!important;max-height:none!important}
+@media(max-width:768px){body>footer,body>.footer{display:none!important}}
+</style></body>
 </html>
