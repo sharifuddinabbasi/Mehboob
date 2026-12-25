@@ -285,8 +285,26 @@ async function updateSyncBadge() {
         }
     } catch (e) { /* badge is cosmetic */ }
 }
-window.addEventListener('online', () => { updateSyncBadge(); flushOutbox(); });
-window.addEventListener('offline', updateSyncBadge);
+// Top-left OFFLINE label on every page: shown while offline, gone when online.
+function updateOfflineBadge() {
+    try {
+        let badge = document.getElementById('kpsOfflineBadge');
+        if (!badge) {
+            badge = document.createElement('div');
+            badge.id = 'kpsOfflineBadge';
+            badge.textContent = '📴 OFFLINE';
+            badge.style.cssText = 'position:fixed;top:8px;left:8px;z-index:100000;'
+                + 'background:#c0392b;color:#ffffff;border:1.5px solid #ffffff;border-radius:999px;'
+                + 'padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:1px;'
+                + 'box-shadow:0 3px 12px rgba(0,0,0,.4);pointer-events:none;display:none;';
+            document.body.appendChild(badge);
+        }
+        badge.style.display = navigator.onLine ? 'none' : 'block';
+    } catch (e) { /* badge is cosmetic */ }
+}
+window.addEventListener('online', () => { updateOfflineBadge(); updateSyncBadge(); flushOutbox(); });
+window.addEventListener('offline', () => { updateOfflineBadge(); updateSyncBadge(); });
+updateOfflineBadge();
 setInterval(() => { if (navigator.onLine) flushOutbox(); }, 30000);
 export function txList(transactions) {
     return Object.entries(transactions || {}).map(([id, v]) => ({id, ...v}))
