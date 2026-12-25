@@ -275,11 +275,9 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 
     <!-- Content Section -->
     <div class="container-fluid my-4 px-3" style="max-width: 1100px;">
-        <div class="alert alert-warning fw-semibold text-center rounded-4">
-            <i class="fa-solid fa-circle-info"></i> View only — no entry here. Cash entry is done in
-            <a href="receipts.html">Receipts Account</a> (cash received) or
-            <a href="payments.html">Payments Ledger</a> (cash paid), selecting the
-            <b>Cash in Hand / Petty Cash</b> account. This page updates automatically.
+        <div class="mb-3" style="flex:0 0 auto;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+            <a href="receipts.html" class="btn btn-success px-4"><i class="fa-solid fa-file-invoice-dollar"></i> Open Receipts (Entry)</a>
+            <a href="payments.html" class="btn btn-danger px-4"><i class="fa-solid fa-money-bill-transfer"></i> Open Payments (Entry)</a>
         </div>
         <!-- Date Range Filter -->
         <div class="card shadow-sm border-0 rounded-4 mb-3 p-2" style="background:linear-gradient(135deg,#122c5e,#0a1f44);border:1px solid rgba(246,196,83,.55)!important;">
