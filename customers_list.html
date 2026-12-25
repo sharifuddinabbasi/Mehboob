@@ -346,8 +346,12 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
-async function load(){
-  DATA=await loadNodes(['customers','transactions']);
+async function load(force){
+  DATA=await loadNodes(['customers','transactions'],
+    fresh=>{ DATA=fresh; render(); }, {forceFresh:!!force});
+  render();
+}
+function render(){
   const txs=txList(DATA.transactions);
   const custs=activeCustomers(DATA.customers);
   $('customerTableBody').innerHTML=custs.map((c,i)=>{
@@ -368,7 +372,7 @@ $('customerForm').addEventListener('submit',async e=>{ e.preventDefault();
     cell:$('custCell').value.trim(),phone:$('custCell').value.trim(),address:$('custAddress').value.trim(),active:true};
   const key=$('editKey').value;
   if(key) await update(ref(db,'customers/'+key),rec); else await push(ref(db,'customers'),rec);
-  e.target.reset(); $('editKey').value=''; load(); });
+  e.target.reset(); $('editKey').value=''; load(true); });
 load();
 
 </script>
