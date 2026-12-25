@@ -26,13 +26,78 @@ export const fmtN = n => '₦' + fmt(n);
 export const dateDisp = d => { if (!d) return '-'; const p = String(d).split('-'); return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : d; };
 export const todayISO = () => new Date().toISOString().slice(0, 10);
 
-export async function loadNodes(names) {
+// ---- Mobile cache (IndexedDB) -------------------------------------------
+// Data is saved on the phone after every Firebase load. On the next visit
+// the saved copy is shown instantly, while fresh data is checked in the
+// background; if anything changed, the phone copy is updated and the page
+// is re-rendered through the onUpdate callback. After a new entry the page
+// calls loadNodes(..., {forceFresh:true}) so Firebase -> phone -> screen.
+const CACHE_DB = 'kps-abuja-cache', CACHE_STORE = 'nodes';
+function cacheDB() {
+    return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('no indexedDB'));
+        const req = indexedDB.open(CACHE_DB, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(CACHE_STORE);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+}
+async function cacheGet(name) {
+    try {
+        const idb = await cacheDB();
+        return await new Promise((resolve, reject) => {
+            const r = idb.transaction(CACHE_STORE).objectStore(CACHE_STORE).get(name);
+            r.onsuccess = () => resolve(r.result ? r.result.data : undefined);
+            r.onerror = () => reject(r.error);
+        });
+    } catch (e) { return undefined; }
+}
+async function cachePut(name, data) {
+    try {
+        const idb = await cacheDB();
+        await new Promise((resolve, reject) => {
+            const r = idb.transaction(CACHE_STORE, 'readwrite').objectStore(CACHE_STORE)
+                .put({data, savedAt: Date.now()}, name);
+            r.onsuccess = () => resolve();
+            r.onerror = () => reject(r.error);
+        });
+    } catch (e) { /* cache is best-effort; Firebase copy still shown */ }
+}
+async function fetchFresh(names) {
     const out = {};
     await Promise.all(names.map(async n => {
         const snap = await get(ref(db, n));
         out[n] = snap.val() || {};
     }));
+    await Promise.all(names.map(n => cachePut(n, out[n])));
     return out;
+}
+const syncing = {};
+export async function loadNodes(names, onUpdate, opts) {
+    const forceFresh = !!(opts && opts.forceFresh);
+    const cached = {};
+    let haveAll = true;
+    await Promise.all(names.map(async n => {
+        const v = await cacheGet(n);
+        if (v === undefined) haveAll = false; else cached[n] = v;
+    }));
+    if (haveAll && !forceFresh) {
+        // Show the phone copy now; check Firebase in the background.
+        const key = names.slice().sort().join(',');
+        if (!syncing[key]) {
+            syncing[key] = fetchFresh(names).then(fresh => {
+                if (JSON.stringify(fresh) !== JSON.stringify(cached) && onUpdate) onUpdate(fresh);
+            }).catch(() => { /* offline: keep showing the phone copy */ })
+              .finally(() => { delete syncing[key]; });
+        }
+        return cached;
+    }
+    try {
+        return await fetchFresh(names);
+    } catch (e) {
+        if (haveAll) return cached;   // offline after an entry: phone copy
+        throw e;
+    }
 }
 export function txList(transactions) {
     return Object.entries(transactions || {}).map(([id, v]) => ({id, ...v}))
