@@ -348,13 +348,20 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,partyForAccount} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
-async function load(){
-  DATA=await loadNodes(['transactions','bank_accounts']);
+let bankListenerAdded=false;
+function fillBankDropdown(){
+  const cur=$('bankDropdown').value;
   const accts=accountList(DATA.bank_accounts);
   $('bankDropdown').innerHTML='<option value="">-- Select Bank Account --</option>'+
     accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}${a.accNo?' — '+esc(a.accNo):''}</option>`).join('');
-  $('bankDropdown').value='kps_zenith';
-  $('bankDropdown').addEventListener('change',render); render();
+  $('bankDropdown').value=cur||'kps_zenith';
+}
+async function load(force){
+  DATA=await loadNodes(['transactions','bank_accounts'],
+    fresh=>{ DATA=fresh; fillBankDropdown(); render(); }, {forceFresh:!!force});
+  fillBankDropdown();
+  if(!bankListenerAdded){ $('bankDropdown').addEventListener('change',render); bankListenerAdded=true; }
+  render();
 }
 function render(){
   $('ledgerSection').classList.remove('hidden-section');
