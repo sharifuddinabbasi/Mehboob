@@ -343,7 +343,7 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,putCachedRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,saveNewRecord,updateRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 async function load(force){
@@ -371,8 +371,8 @@ $('customerForm').addEventListener('submit',async e=>{ e.preventDefault();
   const rec={code:$('custCode').value.trim(),name:$('custName').value.trim(),
     cell:$('custCell').value.trim(),phone:$('custCell').value.trim(),address:$('custAddress').value.trim(),active:true};
   const key=$('editKey').value;
-  if(key){ await update(ref(db,'customers/'+key),rec); await putCachedRecord('customers',key,rec,true); }
-  else { const r=await push(ref(db,'customers'),rec); await putCachedRecord('customers',r.key,rec); }
+  if(key) await updateRecord('customers',key,rec);
+  else await saveNewRecord('customers',rec);
   e.target.reset(); $('editKey').value=''; load(true); });
 load();
 
@@ -416,5 +416,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 window.addEventListener('load',setup);
 setTimeout(setup,400); setTimeout(setup,1500);
 })();
-</script></body>
+</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+</body>
 </html>
