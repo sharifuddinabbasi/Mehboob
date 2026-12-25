@@ -283,6 +283,10 @@ body>.container-fluid>.mb-3 .btn{flex:1 1 0!important;min-width:0;padding:6px 4p
 .card-header .badge{font-size:10px!important;padding:3px 6px!important;white-space:nowrap!important}
 .fz-fixed:not(.fz-entry){max-height:30dvh!important}
 body>footer,body>.footer{padding:3px 4px!important;font-size:11px!important}
+.card:has(>h5+#bankDropdown),.card:has(>div>#bankDropdown),.card:has(>h5+#customerDropdown),.card:has(>div>#customerDropdown){padding:6px 8px!important;display:flex!important;align-items:center!important;gap:8px}
+.card:has(#bankDropdown)>h5,.card:has(#customerDropdown)>h5{font-size:13px!important;white-space:nowrap!important;margin:0!important;flex:0 0 auto}
+.card:has(#bankDropdown)>div,.card:has(#customerDropdown)>div{flex:1 1 auto;min-width:0}
+#bankDropdown,#customerDropdown{font-size:14px!important;padding:4px 8px!important}
 </style></head>
 <body>
 
@@ -303,9 +307,8 @@ body>footer,body>.footer{padding:3px 4px!important;font-size:11px!important}
         <div class="card shadow-sm border-0 bg-white rounded-4 p-3 mb-3">
             <h5 class="fw-bold text-primary mb-2"><i class="fa-solid fa-list-check"></i> Select Bank Account</h5>
             <div class="mb-0">
-                <label for="bankDropdown" class="form-label fw-semibold text-muted">Choose a bank account from the list to view details:</label>
                 <select class="form-select form-select-lg" id="bankDropdown">
-                    <option value="" selected disabled>-- Select Bank Account --</option>
+                    <option value="" selected>Select Bank Account</option>
                 </select>
             </div>
         </div>
@@ -367,9 +370,9 @@ let bankListenerAdded=false;
 function fillBankDropdown(){
   const cur=$('bankDropdown').value;
   const accts=accountList(DATA.bank_accounts);
-  $('bankDropdown').innerHTML='<option value="">-- Select Bank Account --</option>'+
+  $('bankDropdown').innerHTML='<option value="">Select Bank Account</option>'+
     accts.map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}${a.accNo?' — '+esc(a.accNo):''}</option>`).join('');
-  $('bankDropdown').value=cur||'kps_zenith';
+  $('bankDropdown').value=cur||'';
 }
 async function load(force){
   DATA=await loadNodes(['transactions','bank_accounts'],
