@@ -392,5 +392,11 @@ body>.container .row>p.text-muted,body .container>.row>p.text-muted{color:#eef3f
 
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module">
+// App start: bring fresh data from Firebase into the phone cache in the
+// background, so every page then opens instantly from the mobile copy.
+import {loadNodes} from './kps.js';
+loadNodes(['transactions','customers','bank_accounts','customer_groups','other_ledgers']).catch(()=>{});
+</script>
 </body>
 </html>
