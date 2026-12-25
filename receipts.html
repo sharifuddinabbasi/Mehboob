@@ -367,7 +367,7 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 
     <!-- Firebase SDK & Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,putCachedRecord,removeCachedRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 const GROUP_CODES=['CU007','CU024','CU028','CU029','CU044','CU060'];
@@ -395,7 +395,7 @@ function render(){
    <td>${esc(t.method||'')}</td><td>${esc(t.account||(t.type==='sale'?'Credit Sale':''))}</td>
    <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
 }
-window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(true); } };
+window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); await removeCachedRecord('transactions',id); load(true); } };
 function syncForm(){ $('rSplitWrap').style.display=$('rCustomer').value==='GROUP:ice_cream_factory'?'':'none'; }
 $('rCustomer').addEventListener('change',syncForm);
 $('rSave').addEventListener('click',async()=>{
@@ -432,10 +432,12 @@ $('rSave').addEventListener('click',async()=>{
       if(type==='sale')rec.debit=a.amount; if(type==='receipt')rec.credit=a.amount;
       if(GROUP_CODES.includes(a.code)||a.code.startsWith('GROUP:'))rec.groupId='ice_cream_factory';
       const r=await push(ref(db,'transactions'),rec); ids.push(r.key);
+      await putCachedRecord('transactions',r.key,rec);
       if(type==='receipt'&&base.payerName&&!a.code.startsWith('GROUP:')){
         const c=custs.find(x=>x.code===a.code);
         if(c){const aliases=new Set(c.payerAliases||[]); if(!aliases.has(base.payerName)){aliases.add(base.payerName);
-          await update(ref(db,'customers/'+c.key),{payerAliases:[...aliases]});}}
+          await update(ref(db,'customers/'+c.key),{payerAliases:[...aliases]});
+          await putCachedRecord('customers',c.key,{payerAliases:[...aliases]},true);}}
       }
     }
     const files=$('rEvidence').files;
