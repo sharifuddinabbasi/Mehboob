@@ -348,13 +348,21 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
-async function load(){
-  DATA=await loadNodes(['transactions','customers','customer_groups']);
+let custListenerAdded=false;
+function fillCustomerDropdown(){
+  const cur=$('customerDropdown').value;
   const custs=activeCustomers(DATA.customers);
   $('customerDropdown').innerHTML='<option value="">Select Customer</option>'+
    '<option value="GROUP:ice_cream_factory">★ COMBINED GROUP: Ice Cream Factory (Ali bhai) — 6 Ledgers</option>'+
    custs.map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)} — Outstanding ${fmtN(c.outstanding||0)}</option>`).join('');
-  $('customerDropdown').addEventListener('change',render); render();
+  $('customerDropdown').value=cur;
+}
+async function load(force){
+  DATA=await loadNodes(['transactions','customers','customer_groups'],
+    fresh=>{ DATA=fresh; fillCustomerDropdown(); render(); }, {forceFresh:!!force});
+  fillCustomerDropdown();
+  if(!custListenerAdded){ $('customerDropdown').addEventListener('change',render); custListenerAdded=true; }
+  render();
 }
 function render(){
   $('ledgerSection').classList.remove('hidden-section');
