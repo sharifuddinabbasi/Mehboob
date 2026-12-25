@@ -320,7 +320,6 @@ body>.container-fluid,body>.container{margin-top:6px!important;padding-top:0!imp
 <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3 flex-wrap gap-2">
                 <h5 class="mb-0"><i class="fa-solid fa-book-open text-warning"></i> Payments List & Entry</h5>
-                <span class="badge bg-warning text-dark"><i class="fa-solid fa-hand-pointer"></i> Double-click any cell to edit & auto-save</span>
             </div>
             
             <div class="table-responsive p-1">
@@ -349,7 +348,7 @@ body>.container-fluid,body>.container{margin-top:6px!important;padding-top:0!imp
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,saveNewRecord,deleteRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,accountLabelById} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,saveNewRecord,deleteRecord,updateRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,accountLabelById} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 function fillPaymentAccounts(){
@@ -367,17 +366,96 @@ async function load(force){
 }
 function render(){
   const rows=txList(DATA.transactions).filter(t=>(t.scope==='account'||t.scope==='both')&&t.direction==='out');
-  $('paymentTableBody').innerHTML=rows.map((t,i)=>`<tr><td class="text-center">${i+1}</td><td class="text-center">${dateDisp(t.date)}</td>
-   <td><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td>${esc(t.receiver||(t.toAccountId?accountLabelById(DATA.bank_accounts,t.toAccountId):''))}</td>
-   <td class="text-end">${fmt(t.amount)}</td><td>${esc(t.method||'')}</td><td>${esc(t.account||'')}</td>
-   <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
+  $('paymentTableBody').innerHTML=rows.map((t,i)=>`<tr data-id="${esc(t.id)}"><td class="text-center">${i+1}</td><td class="text-center" data-f="date">${dateDisp(t.date)}</td>
+   <td data-f="description"><b>[${esc(t.type)}]</b> ${esc(t.description||'')}</td><td data-f="receiver">${esc(t.receiver||(t.toAccountId?accountLabelById(DATA.bank_accounts,t.toAccountId):''))}</td>
+   <td class="text-end" data-f="amount">${fmt(t.amount)}</td><td data-f="method">${esc(t.method||'')}</td><td data-f="account">${esc(t.account||'')}</td>
+   <td class="text-center" style="white-space:nowrap"><button class="btn btn-sm btn-primary" onclick="editTx('${t.id}')">Edit</button> <button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button></td></tr>`).join('');
 }
+let editingId=null;
+const txById=id=>txList(DATA.transactions).find(t=>t.id===id);
+window.delTx=async id=>{ const t=txById(id); if(confirm('Delete this entry?\n'+(t?dateDisp(t.date)+'  '+fmt(t.amount)+'  '+(t.description||''):''))){ await deleteRecord('transactions',id); if(editingId===id)editingId=null; load(true); } };
+window.editTx=id=>{ const t=txById(id); if(!t)return; editingId=id;
+  const body=document.querySelector('.entry-toggle-btn')?.closest('.card')?.querySelector('.card-body');
+  if(body)body.style.display='';
+  $('pDate').value=(t.date||'').slice(0,10);
+  if([...$('pType').options].some(o=>o.value===t.type))$('pType').value=t.type; syncForm();
+  const ensure=(sel,val,label)=>{ if(val&&![...sel.options].some(o=>o.value===val))
+    sel.insertAdjacentHTML('beforeend',`<option value="${esc(val)}">${esc(label||val)}</option>`); };
+  ensure($('pAccount'),t.accountId,t.account); $('pAccount').value=t.accountId||'';
+  ensure($('pToAccount'),t.toAccountId); if(t.toAccountId)$('pToAccount').value=t.toAccountId;
+  $('pMethod').value=t.method||'Bank Transfer'; $('pAmount').value=t.amount||'';
+  $('pReceiver').value=t.receiver||''; $('pDesc').value=t.description||'';
+  $('pSave').textContent='Update Entry';
+  $('pMsg').textContent='Editing entry — change karke Update Entry dabayein.';
+  document.querySelector('.entry-toggle-btn')?.closest('.card')?.scrollIntoView({behavior:'smooth'});
+};
+async function saveCellEdit(id,f,val){
+  const t=txById(id); if(!t)return; const fields={};
+  if(f==='amount'){ const a=parseFloat(String(val).replace(/,/g,'')); if(!(a>0))throw new Error('Amount sahi likhein'); fields.amount=a; }
+  else if(f==='date'){ if(!/^\d{4}-\d{2}-\d{2}$/.test(val))throw new Error('Date sahi chunein'); fields.date=val; }
+  else if(f==='account'){ const a=accountList(DATA.bank_accounts).find(x=>x.accountId===val);
+    if(!val)throw new Error('Account chunein');
+    fields.accountId=val; fields.account=a?acctLabel(a):val;
+    if(t.type==='transfer')fields.fromAccountId=val; }
+  else fields[f]=val||null;
+  await updateRecord('transactions',id,fields); await load(true);
+}
+function startCellEdit(td){
+  if(!td||td.querySelector('input,select'))return;
+  const tr=td.closest('tr'),id=tr?.dataset.id,f=td.dataset.f,t=id&&txById(id);
+  if(!t||!f)return;
+  const old=td.innerHTML; let el;
+  if(f==='account'){
+    el=document.createElement('select'); el.className='form-select form-select-sm';
+    const opts=accountList(DATA.bank_accounts).map(a=>[a.accountId,acctLabel(a)]);
+    if(t.accountId&&!opts.some(o=>o[0]===t.accountId))opts.push([t.accountId,t.account||t.accountId]);
+    el.innerHTML=opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
+    el.value=t.accountId||'';
+  }else{
+    el=document.createElement('input'); el.className='form-control form-control-sm';
+    el.type=f==='date'?'date':f==='amount'?'number':'text';
+    el.value=f==='date'?(t.date||'').slice(0,10):f==='amount'?(t.amount||''):(t[f]||'');
+  }
+  td.innerHTML=''; td.appendChild(el); el.focus(); if(el.select)el.select();
+  let done=false;
+  const finish=async save=>{ if(done)return; done=true;
+    if(!save){td.innerHTML=old;return;}
+    try{ await saveCellEdit(id,f,el.value.trim()); }
+    catch(e){ td.innerHTML=old; alert(e.message); } };
+  el.addEventListener('blur',()=>finish(true));
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter')el.blur(); if(e.key==='Escape')finish(false); });
+  el.addEventListener('click',e=>e.stopPropagation());
+}
+(function(){ const tb=$('paymentTableBody'); let lastTap=0,lastTd=null;
+  tb.addEventListener('dblclick',e=>{ const td=e.target.closest('td[data-f]'); if(td)startCellEdit(td); });
+  tb.addEventListener('touchend',e=>{ const td=e.target.closest('td[data-f]'); if(!td)return;
+    const now=Date.now(); if(td===lastTd&&now-lastTap<400){ e.preventDefault(); startCellEdit(td); lastTap=0; }
+    else{ lastTap=now; lastTd=td; } },{passive:false});
+})();
 window.delTx=async id=>{ if(confirm('Delete this entry?')){ await deleteRecord('transactions',id); load(true); } };
 function syncForm(){ $('pToAccountWrap').style.display=$('pType').value==='transfer'?'':'none'; }
 $('pType').addEventListener('change',syncForm);
 $('pSave').addEventListener('click',async()=>{
   const msg=$('pMsg'); msg.textContent='Saving...';
   try{
+    if(editingId){
+      const t=txById(editingId), type=$('pType').value, amount=parseFloat($('pAmount').value)||0, accountId=$('pAccount').value;
+      if(amount<=0) throw new Error('Amount enter karein');
+      if(!accountId) throw new Error('Account select karein');
+      if(type==='transfer'&&$('pToAccount').value===accountId) throw new Error('To Account alag select karein');
+      const acct=accountList(DATA.bank_accounts).find(a=>a.accountId===accountId);
+      const fields={date:$('pDate').value||t.date,type,amount,accountId,
+        account:acct?acctLabel(acct):(accountId===t.accountId?t.account:accountId),
+        method:$('pMethod').value,receiver:$('pReceiver').value||null,
+        description:$('pDesc').value||t.description};
+      if(type==='transfer'){fields.fromAccountId=accountId;fields.toAccountId=$('pToAccount').value;}
+      const r=await updateRecord('transactions',editingId,fields);
+      editingId=null; $('pSave').textContent='Save Entry';
+      msg.textContent=r.online?'✓ Entry update ho gayi. Sab ledgers update ho gaye.'
+        :'✓ Offline: update mobile mein save hai, online hote hi Firebase mein chala jayega.';
+      $('pAmount').value='';$('pDesc').value='';$('pReceiver').value='';$('pEvidence').value='';
+      await load(true); return;
+    }
     const type=$('pType').value, amount=parseFloat($('pAmount').value)||0, accountId=$('pAccount').value;
     if(amount<=0) throw new Error('Amount enter karein');
     if(!accountId) throw new Error('Account select karein');
