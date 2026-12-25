@@ -338,7 +338,7 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 
     <!-- Firebase SDK & App Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,putCachedRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 async function load(force){
@@ -359,8 +359,10 @@ window.editBank=key=>{ const a=DATA.bank_accounts[key]; if(!a)return;
 $('bankForm').addEventListener('submit',async e=>{ e.preventDefault();
   const rec={title:$('bankTitle').value.trim(),accNo:$('bankAccNo').value.trim(),bankName:$('bankName').value.trim(),active:true};
   const key=$('bankEditKey').value;
-  if(key) await update(ref(db,'bank_accounts/'+key),rec);
-  else await push(ref(db,'bank_accounts'),{...rec,accountId:'acct_'+Date.now(),type:'bank'});
+  if(key){ await update(ref(db,'bank_accounts/'+key),rec); await putCachedRecord('bank_accounts',key,rec,true); }
+  else { const full={...rec,accountId:'acct_'+Date.now(),type:'bank'};
+    const r=await push(ref(db,'bank_accounts'),full);
+    await putCachedRecord('bank_accounts',r.key,full); }
   e.target.reset(); $('bankEditKey').value=''; load(true); });
 load();
 
