@@ -420,5 +420,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 window.addEventListener('load',setup);
 setTimeout(setup,400); setTimeout(setup,1500);
 })();
-</script></body>
+</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+</body>
 </html>
