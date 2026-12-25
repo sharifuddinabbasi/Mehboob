@@ -44,8 +44,12 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 function cacheDB() {
     return new Promise((resolve, reject) => {
         if (!window.indexedDB) return reject(new Error('no indexedDB'));
-        const req = indexedDB.open(CACHE_DB, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(CACHE_STORE);
+        const req = indexedDB.open(CACHE_DB, 2);
+        req.onupgradeneeded = () => {
+            const idb = req.result;
+            if (!idb.objectStoreNames.contains(CACHE_STORE)) idb.createObjectStore(CACHE_STORE);
+            if (!idb.objectStoreNames.contains('outbox')) idb.createObjectStore('outbox', {autoIncrement: true});
+        };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
     });
@@ -130,7 +134,8 @@ export async function loadNodes(names, onUpdate, opts) {
         entries[n] = e;
         if (!e) haveAll = false; else cached[n] = e.data || {};
     }));
-    if (haveAll && !forceSync) {
+    if (haveAll && (!forceSync || !navigator.onLine)) {
+        flushOutbox(); updateSyncBadge();
         // Show the phone copy now; bring only missing records in background.
         const key = names.slice().sort().join(',');
         if (!syncing[key]) {
@@ -141,6 +146,7 @@ export async function loadNodes(names, onUpdate, opts) {
         }
         return cached;
     }
+    flushOutbox(); updateSyncBadge();
     try {
         return await syncNodes(names, entries);
     } catch (e) {
@@ -148,6 +154,140 @@ export async function loadNodes(names, onUpdate, opts) {
         throw e;
     }
 }
+
+// ---- Offline outbox ------------------------------------------------------
+// Online: write to Firebase first, then save into the phone copy.
+// Offline (or Firebase unreachable): save into the phone copy at once and
+// queue the write in IndexedDB; it is sent to Firebase in the background
+// as soon as the phone is online again. Writes use a pre-generated key and
+// set(), so retrying a queued write can never create a duplicate entry.
+const OUTBOX = 'outbox';
+async function outboxAdd(op) {
+    const idb = await cacheDB();
+    await new Promise((resolve, reject) => {
+        const r = idb.transaction(OUTBOX, 'readwrite').objectStore(OUTBOX).add(op);
+        r.onsuccess = () => resolve();
+        r.onerror = () => reject(r.error);
+    });
+}
+async function outboxAll() {
+    try {
+        const idb = await cacheDB();
+        return await new Promise((resolve, reject) => {
+            const store = idb.transaction(OUTBOX).objectStore(OUTBOX);
+            const valsReq = store.getAll(), keysReq = store.getAllKeys();
+            let vals, keys, done = 0;
+            const finish = () => { if (++done === 2) resolve(keys.map((id, i) => ({id, op: vals[i]}))); };
+            valsReq.onsuccess = () => { vals = valsReq.result; finish(); };
+            keysReq.onsuccess = () => { keys = keysReq.result; finish(); };
+            valsReq.onerror = keysReq.onerror = () => reject(valsReq.error || keysReq.error);
+        });
+    } catch (e) { return []; }
+}
+async function outboxDelete(id) {
+    const idb = await cacheDB();
+    await new Promise((resolve, reject) => {
+        const r = idb.transaction(OUTBOX, 'readwrite').objectStore(OUTBOX).delete(id);
+        r.onsuccess = () => resolve();
+        r.onerror = () => reject(r.error);
+    });
+}
+function withTimeout(promise, ms) {
+    promise.catch(() => {});   // a timed-out SDK write may still land later; same key, harmless
+    return Promise.race([promise, new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), ms))]);
+}
+// Direct online write only when nothing older is queued (keeps order).
+async function tryDirectWrite(fn) {
+    if (!navigator.onLine) return false;
+    if ((await outboxAll()).length) return false;
+    try { await withTimeout(fn(), 7000); return true; } catch (e) { return false; }
+}
+export async function saveNewRecord(name, rec) {
+    const key = push(ref(db, name)).key;
+    const online = await tryDirectWrite(() => set(ref(db, name + '/' + key), rec));
+    if (online) {
+        await putCachedRecord(name, key, rec);
+    } else {
+        await outboxAdd({op: 'set', path: name + '/' + key, value: rec, node: name, key, queuedAt: Date.now()});
+        await putCachedRecord(name, key, {...rec, _pending: true});
+        flushOutbox();
+    }
+    updateSyncBadge();
+    return {key, online};
+}
+export async function updateRecord(name, key, fields) {
+    const online = await tryDirectWrite(() => update(ref(db, name + '/' + key), fields));
+    if (!online) {
+        await outboxAdd({op: 'update', path: name + '/' + key, value: fields, node: name, key, queuedAt: Date.now()});
+        flushOutbox();
+    }
+    await putCachedRecord(name, key, fields, true);
+    updateSyncBadge();
+    return {online};
+}
+export async function deleteRecord(name, key) {
+    const online = await tryDirectWrite(() => remove(ref(db, name + '/' + key)));
+    if (!online) {
+        await outboxAdd({op: 'remove', path: name + '/' + key, node: name, key, queuedAt: Date.now()});
+        flushOutbox();
+    }
+    await removeCachedRecord(name, key);
+    updateSyncBadge();
+    return {online};
+}
+let flushing = false;
+export async function flushOutbox() {
+    if (flushing || !navigator.onLine) return;
+    flushing = true;
+    try {
+        for (const {id, op} of await outboxAll()) {
+            try {
+                if (op.op === 'set') await withTimeout(set(ref(db, op.path), op.value), 15000);
+                else if (op.op === 'update') await withTimeout(update(ref(db, op.path), op.value), 15000);
+                else if (op.op === 'remove') await withTimeout(remove(ref(db, op.path)), 15000);
+            } catch (e) { break; }   // still unreachable; keep the queue for later
+            await outboxDelete(id);
+            if (op.op === 'set' && op.node && op.key && !op.subkey) {
+                const entry = await cacheGet(op.node);
+                const rec = entry && entry.data && entry.data[op.key];
+                if (rec && rec._pending) {
+                    const clean = {...rec}; delete clean._pending;
+                    await putCachedRecord(op.node, op.key, clean);
+                }
+            }
+        }
+    } catch (e) { /* queue stays; next online/load retries */ }
+    flushing = false;
+    updateSyncBadge();
+}
+// Small status pill so the user can see offline entries are safe on the phone.
+async function updateSyncBadge() {
+    try {
+        const n = (await outboxAll()).length;
+        let badge = document.getElementById('kpsSyncBadge');
+        if (!badge) {
+            badge = document.createElement('div');
+            badge.id = 'kpsSyncBadge';
+            badge.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:99999;'
+                + 'background:#0a1f44;color:#ffffff;border:1.5px solid #f6c453;border-radius:999px;'
+                + 'padding:8px 16px;font-size:13px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.35);'
+                + 'pointer-events:none;max-width:92vw;text-align:center;display:none;';
+            document.body.appendChild(badge);
+        }
+        if (n > 0) {
+            badge.textContent = navigator.onLine
+                ? '⏳ ' + n + ' entry Firebase mein bheji ja rahi hai...'
+                : '📴 Offline — ' + n + ' entry mobile mein save hai, online hote hi chali jayegi';
+            badge.style.display = 'block';
+        } else {
+            badge.style.display = 'none';
+        }
+    } catch (e) { /* badge is cosmetic */ }
+}
+window.addEventListener('online', () => { updateSyncBadge(); flushOutbox(); });
+window.addEventListener('offline', updateSyncBadge);
+setInterval(() => { if (navigator.onLine) flushOutbox(); }, 30000);
 export function txList(transactions) {
     return Object.entries(transactions || {}).map(([id, v]) => ({id, ...v}))
         .sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.id).localeCompare(String(b.id)));
@@ -252,8 +392,25 @@ export function compressImage(file, maxDim = 1280, quality = 0.72) {
     });
 }
 export async function saveEvidence(txId, files) {
+    let allOnline = true;
     for (const f of files || []) {
         const dataUrl = await compressImage(f);
-        await push(ref(db, 'evidence/' + txId), {dataUrl, name: f.name, date: todayISO(), size: dataUrl.length});
+        const value = {dataUrl, name: f.name, date: todayISO(), size: dataUrl.length};
+        const key = push(ref(db, 'evidence/' + txId)).key;
+        const online = await tryDirectWrite(() => set(ref(db, 'evidence/' + txId + '/' + key), value));
+        if (!online) {
+            allOnline = false;
+            await outboxAdd({op: 'set', path: 'evidence/' + txId + '/' + key, value,
+                             node: 'evidence', key: txId, subkey: key, queuedAt: Date.now()});
+            flushOutbox();
+        }
+        const entry = await cacheGet('evidence');
+        if (entry) {
+            const data = entry.data || {};
+            data[txId] = {...(data[txId] || {}), [key]: online ? value : {...value, _pending: true}};
+            await cachePut('evidence', data);
+        }
     }
+    updateSyncBadge();
+    return {online: allOnline};
 }
