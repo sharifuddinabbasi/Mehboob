@@ -363,8 +363,9 @@ import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNod
 
 const $=id=>document.getElementById(id);
 let DATA=null;
-async function load(){
-  DATA=await loadNodes(['transactions','customers','bank_accounts','customer_groups']);
+async function load(force){
+  DATA=await loadNodes(['transactions','customers','bank_accounts','customer_groups'],
+    fresh=>{ DATA=fresh; render(); }, {forceFresh:!!force});
   render();
 }
 function render(){
