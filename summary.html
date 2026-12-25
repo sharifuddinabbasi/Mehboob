@@ -365,24 +365,34 @@ body>.container-fluid,body>.container{margin-top:6px!important;padding-top:0!imp
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <!-- Firebase SDK & App Logic -->
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence} from './kps.js?v=36';
 
 const $=id=>document.getElementById(id); let DATA=null,lastText='';
 let summaryListenerAdded=false;
 function fillOtherSelect(){
+  if(!DATA)return;
   const cur=$('oSelect').value;
   const others=DATA.other_ledgers||{};
   $('oSelect').innerHTML=Object.entries(others).map(([k,v])=>`<option value="${esc(k)}">${esc(v.title||k)}</option>`).join('');
   if(cur)$('oSelect').value=cur;
 }
+let loading=false;
 async function load(force){
-  DATA=await loadNodes(['transactions','customers','bank_accounts','other_ledgers','evidence'],
-    fresh=>{ DATA=fresh; fillOtherSelect(); renderOther(); render(); }, {forceFresh:!!force});
+  if(loading)return; loading=true;
   if(!$('sDate').value)$('sDate').value=todayISO();
   if(!$('sMonth').value)$('sMonth').value=todayISO().slice(0,7);
-  fillOtherSelect();
   if(!summaryListenerAdded){ $('oSelect').addEventListener('change',renderOther); summaryListenerAdded=true; }
-  renderOther(); render();
+  try{
+    const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),25000));
+    DATA=await Promise.race([loadNodes(['transactions','customers','bank_accounts','other_ledgers','evidence'],
+      fresh=>{ DATA=fresh; fillOtherSelect(); renderOther(); render(); }, {forceFresh:!!force}),timeout]);
+    fillOtherSelect(); renderOther(); render();
+  }catch(e){
+    if(!DATA){
+      $('sOut').innerHTML='<div class="alert alert-warning mb-0">Data load nahi ho saka. Internet check karke <button id="sRetry" class="btn btn-warning btn-sm fw-bold">Dobara try karein</button></div>';
+      const b=$('sRetry'); if(b)b.addEventListener('click',()=>{ $('sOut').textContent='Loading...'; load(true); });
+    }
+  }finally{ loading=false; }
 }
 function period(){
   if($('sMode').value==='daily'){const d=$('sDate').value||todayISO();return{from:d,to:d,label:dateDisp(d)};}
@@ -391,6 +401,7 @@ function period(){
   return{from:m+'-01',to:m+'-'+String(last).padStart(2,'0'),label:m};
 }
 function render(){
+  if(!DATA){ load(); return; }
   const p=period(); const txs=txList(DATA.transactions);
   const inP=t=>(t.date||'')>=p.from&&(t.date||'')<=p.to;
   const sale=txs.filter(t=>inP(t)&&(t.scope==='customer'||t.scope==='both')&&t.type==='sale').reduce((s,t)=>s+Number(t.debit||t.amount||0),0);
@@ -424,7 +435,8 @@ function render(){
     :'<small>No evidence photos for this period. Attach photos from Daily Ledger entry.</small>';
 }
 function renderOther(){
-  const o=(DATA.other_ledgers||{})[$('oSelect').value]; if(!o)return;
+  if(!DATA)return;
+  const o=(DATA.other_ledgers||{})[$('oSelect').value]; if(!o){$('oBody').innerHTML='';return;}
   const entries=Object.values(o.entries||{}).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.row-b.row);
   $('oBody').innerHTML=entries.map((e,i)=>`<tr><td>${i+1}</td><td>${dateDisp(e.date)}</td><td>${esc(e.description||'')}</td>
    <td class="text-end">${e.credit?fmt(e.credit):''}</td><td class="text-end">${e.debit?fmt(e.debit):''}</td>
@@ -441,7 +453,7 @@ load();
 <script>
 (function(){
   function summaryCanvas(){
-    if(window.__kpsRenderSummary) window.__kpsRenderSummary();
+    try{ if(window.__kpsRenderSummary) window.__kpsRenderSummary(); }catch(e){}
     var text=window.__kpsSummaryText||'KPS Abuja Summary';
     var lines=text.split('\n');
     var W=1080,rowH=74,headH=170,footH=80;
