@@ -330,11 +330,17 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,accountLabelById} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
-async function load(){
-  DATA=await loadNodes(['transactions','bank_accounts']);
+function fillPaymentAccounts(){
+  const curA=$('pAccount').value, curT=$('pToAccount').value;
   const opts=accountList(DATA.bank_accounts).map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
   $('pAccount').innerHTML=opts; $('pToAccount').innerHTML=opts;
-  $('pDate').value=todayISO();
+  if(curA)$('pAccount').value=curA; if(curT)$('pToAccount').value=curT;
+}
+async function load(force){
+  DATA=await loadNodes(['transactions','bank_accounts'],
+    fresh=>{ DATA=fresh; fillPaymentAccounts(); render(); }, {forceFresh:!!force});
+  fillPaymentAccounts();
+  if(!force && !$('pDate').value)$('pDate').value=todayISO();
   render();
 }
 function render(){
@@ -344,7 +350,7 @@ function render(){
    <td class="text-end">${fmt(t.amount)}</td><td>${esc(t.method||'')}</td><td>${esc(t.account||'')}</td>
    <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
 }
-window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(); } };
+window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(true); } };
 function syncForm(){ $('pToAccountWrap').style.display=$('pType').value==='transfer'?'':'none'; }
 $('pType').addEventListener('change',syncForm);
 $('pSave').addEventListener('click',async()=>{
@@ -367,7 +373,7 @@ $('pSave').addEventListener('click',async()=>{
     if(files&&files.length) await saveEvidence(r.key,files);
     msg.textContent='✓ Entry save ho gayi. Daily ledger, bank/cash aur summary update ho gaye.';
     $('pAmount').value='';$('pDesc').value='';$('pReceiver').value='';$('pEvidence').value='';
-    await load();
+    await load(true);
   }catch(e){ msg.textContent='Error: '+e.message; }
 });
 load();
