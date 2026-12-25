@@ -327,7 +327,7 @@ body>.container-fluid>.card{margin-bottom:8px!important}
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script type="module">
-import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,putCachedRecord,removeCachedRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,accountLabelById} from './kps.js';
+import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNodes,saveNewRecord,deleteRecord,txList,activeCustomers,accountList,acctLabel,accountRows,accountDelta,accountBalance,customerRows,customerBalance,groupRows,saveEvidence,accountLabelById} from './kps.js';
 
 const $=id=>document.getElementById(id); let DATA=null;
 function fillPaymentAccounts(){
@@ -350,7 +350,7 @@ function render(){
    <td class="text-end">${fmt(t.amount)}</td><td>${esc(t.method||'')}</td><td>${esc(t.account||'')}</td>
    <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
 }
-window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); await removeCachedRecord('transactions',id); load(true); } };
+window.delTx=async id=>{ if(confirm('Delete this entry?')){ await deleteRecord('transactions',id); load(true); } };
 function syncForm(){ $('pToAccountWrap').style.display=$('pType').value==='transfer'?'':'none'; }
 $('pType').addEventListener('change',syncForm);
 $('pSave').addEventListener('click',async()=>{
@@ -368,11 +368,12 @@ $('pSave').addEventListener('click',async()=>{
       category:type==='expense'?'General Expense':type==='purchase'?'Diesel Purchase':type==='transfer'?'Internal Transfer':'Payment',
       source:'payments_entry',createdAt:new Date().toISOString()};
     if(type==='transfer'){rec.fromAccountId=accountId;rec.toAccountId=$('pToAccount').value;}
-    const r=await push(ref(db,'transactions'),rec);
-    await putCachedRecord('transactions',r.key,rec);
+    const saved=await saveNewRecord('transactions',rec);
     const files=$('pEvidence').files;
-    if(files&&files.length) await saveEvidence(r.key,files);
-    msg.textContent='✓ Entry save ho gayi. Daily ledger, bank/cash aur summary update ho gaye.';
+    if(files&&files.length) await saveEvidence(saved.key,files);
+    msg.textContent=saved.online
+      ? '✓ Entry save ho gayi. Daily ledger, bank/cash aur summary update ho gaye.'
+      : '✓ Offline: entry mobile mein save ho gayi hai. Online hote hi Firebase mein chali jayegi.';
     $('pAmount').value='';$('pDesc').value='';$('pReceiver').value='';$('pEvidence').value='';
     await load(true);
   }catch(e){ msg.textContent='Error: '+e.message; }
@@ -434,5 +435,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 window.addEventListener('load',setup);
 setTimeout(setup,400); setTimeout(setup,1500);
 })();
-</script></body>
+</script><script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}</script>
+</body>
 </html>
