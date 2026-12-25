@@ -4,7 +4,7 @@
 //        "both" = new entries (one record seen by every view),
 //        "receipt_record" = daybook receipt already present in a bank ledger (no double count)
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, get, set, update, push, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, onValue, get, set, update, push, remove, query, orderByKey, startAfter, endBefore } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyD5BLPlTjaDBy6hmPeuedHtCnmcBQozLC4",
@@ -27,12 +27,20 @@ export const dateDisp = d => { if (!d) return '-'; const p = String(d).split('-'
 export const todayISO = () => new Date().toISOString().slice(0, 10);
 
 // ---- Mobile cache (IndexedDB) -------------------------------------------
-// Data is saved on the phone after every Firebase load. On the next visit
-// the saved copy is shown instantly, while fresh data is checked in the
-// background; if anything changed, the phone copy is updated and the page
-// is re-rendered through the onUpdate callback. After a new entry the page
-// calls loadNodes(..., {forceFresh:true}) so Firebase -> phone -> screen.
+// First visit: the whole data is loaded from Firebase once and saved on the
+// phone. After that the saved copy is shown instantly and Firebase is asked
+// ONLY for records that are not on the phone yet:
+//   * transactions / evidence: app entries have chronological push keys
+//     (starting with "-"; imported records have letter keys and never
+//     change), so we query only keys newer than the newest one on the phone.
+//   * other_ledgers: static imported ledgers, re-checked once a week.
+//   * customers / bank_accounts / customer_groups: tiny lists (a few KB),
+//     re-read so edits and payer aliases also arrive.
+// A full re-read happens once a week per node, which also cleans up any
+// record deleted on another phone. New entries are written to Firebase
+// first, then saved into the phone copy, then shown from the phone.
 const CACHE_DB = 'kps-abuja-cache', CACHE_STORE = 'nodes';
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 function cacheDB() {
     return new Promise((resolve, reject) => {
         if (!window.indexedDB) return reject(new Error('no indexedDB'));
@@ -47,7 +55,7 @@ async function cacheGet(name) {
         const idb = await cacheDB();
         return await new Promise((resolve, reject) => {
             const r = idb.transaction(CACHE_STORE).objectStore(CACHE_STORE).get(name);
-            r.onsuccess = () => resolve(r.result ? r.result.data : undefined);
+            r.onsuccess = () => resolve(r.result || undefined);  // {data, savedAt}
             r.onerror = () => reject(r.error);
         });
     } catch (e) { return undefined; }
@@ -63,29 +71,70 @@ async function cachePut(name, data) {
         });
     } catch (e) { /* cache is best-effort; Firebase copy still shown */ }
 }
-async function fetchFresh(names) {
+// Save one just-written record into the phone copy (Firebase first, then phone).
+export async function putCachedRecord(name, key, rec, merge) {
+    const entry = await cacheGet(name);
+    if (!entry) return;                    // no phone copy yet; next load is full
+    const data = entry.data || {};
+    data[key] = merge ? {...(data[key] || {}), ...rec} : rec;
+    await cachePut(name, data);
+}
+export async function removeCachedRecord(name, key) {
+    const entry = await cacheGet(name);
+    if (!entry) return;
+    const data = entry.data || {};
+    delete data[key];
+    await cachePut(name, data);
+}
+async function fetchFull(name) {
+    const snap = await get(ref(db, name));
+    const data = snap.val() || {};
+    await cachePut(name, data);
+    return data;
+}
+// Only records newer than the newest push key already on the phone.
+async function fetchNewOnly(name, cached, pushKeysOnly) {
+    const keys = Object.keys(cached || {}).filter(k => !pushKeysOnly || k.startsWith('-')).sort();
+    const last = keys.length ? keys[keys.length - 1] : '';
+    const parts = [orderByKey(), startAfter(last)];
+    if (pushKeysOnly) parts.push(endBefore('.'));  // "-" keys only; imported letter keys excluded
+    const snap = await get(query(ref(db, name), ...parts));
+    const fresh = snap.val() || {};
+    const newKeys = Object.keys(fresh).filter(k => !(k in (cached || {})));
+    if (!newKeys.length) return cached;
+    const merged = {...(cached || {})};
+    newKeys.forEach(k => { merged[k] = fresh[k]; });
+    await cachePut(name, merged);
+    return merged;
+}
+async function syncNode(name, entry) {
+    if (!entry || Date.now() - (entry.savedAt || 0) > WEEK_MS) return fetchFull(name);
+    const cached = entry.data || {};
+    if (name === 'transactions') return fetchNewOnly(name, cached, true);
+    if (name === 'evidence') return fetchNewOnly(name, cached, false);
+    if (name === 'other_ledgers') return cached;   // static; weekly full check above
+    return fetchFull(name);                        // tiny lists: edits included
+}
+async function syncNodes(names, entries) {
     const out = {};
-    await Promise.all(names.map(async n => {
-        const snap = await get(ref(db, n));
-        out[n] = snap.val() || {};
-    }));
-    await Promise.all(names.map(n => cachePut(n, out[n])));
+    await Promise.all(names.map(async n => { out[n] = await syncNode(n, entries[n]); }));
     return out;
 }
 const syncing = {};
 export async function loadNodes(names, onUpdate, opts) {
-    const forceFresh = !!(opts && opts.forceFresh);
-    const cached = {};
+    const forceSync = !!(opts && opts.forceFresh);
+    const entries = {}, cached = {};
     let haveAll = true;
     await Promise.all(names.map(async n => {
-        const v = await cacheGet(n);
-        if (v === undefined) haveAll = false; else cached[n] = v;
+        const e = await cacheGet(n);
+        entries[n] = e;
+        if (!e) haveAll = false; else cached[n] = e.data || {};
     }));
-    if (haveAll && !forceFresh) {
-        // Show the phone copy now; check Firebase in the background.
+    if (haveAll && !forceSync) {
+        // Show the phone copy now; bring only missing records in background.
         const key = names.slice().sort().join(',');
         if (!syncing[key]) {
-            syncing[key] = fetchFresh(names).then(fresh => {
+            syncing[key] = syncNodes(names, entries).then(fresh => {
                 if (JSON.stringify(fresh) !== JSON.stringify(cached) && onUpdate) onUpdate(fresh);
             }).catch(() => { /* offline: keep showing the phone copy */ })
               .finally(() => { delete syncing[key]; });
@@ -93,9 +142,9 @@ export async function loadNodes(names, onUpdate, opts) {
         return cached;
     }
     try {
-        return await fetchFresh(names);
+        return await syncNodes(names, entries);
     } catch (e) {
-        if (haveAll) return cached;   // offline after an entry: phone copy
+        if (haveAll) return cached;   // offline: phone copy
         throw e;
     }
 }
