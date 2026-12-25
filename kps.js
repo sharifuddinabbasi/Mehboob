@@ -41,18 +41,28 @@ export const todayISO = () => new Date().toISOString().slice(0, 10);
 // first, then saved into the phone copy, then shown from the phone.
 const CACHE_DB = 'kps-abuja-cache', CACHE_STORE = 'nodes';
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+let cacheDBPromise = null;
 function cacheDB() {
-    return new Promise((resolve, reject) => {
-        if (!window.indexedDB) return reject(new Error('no indexedDB'));
-        const req = indexedDB.open(CACHE_DB, 2);
-        req.onupgradeneeded = () => {
-            const idb = req.result;
-            if (!idb.objectStoreNames.contains(CACHE_STORE)) idb.createObjectStore(CACHE_STORE);
-            if (!idb.objectStoreNames.contains('outbox')) idb.createObjectStore('outbox', {autoIncrement: true});
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-    });
+    if (!cacheDBPromise) {
+        cacheDBPromise = new Promise((resolve, reject) => {
+            if (!window.indexedDB) return reject(new Error('no indexedDB'));
+            const req = indexedDB.open(CACHE_DB, 2);
+            const timer = setTimeout(() => reject(new Error('indexedDB blocked')), 4000);
+            req.onupgradeneeded = () => {
+                const idb = req.result;
+                if (!idb.objectStoreNames.contains(CACHE_STORE)) idb.createObjectStore(CACHE_STORE);
+                if (!idb.objectStoreNames.contains('outbox')) idb.createObjectStore('outbox', {autoIncrement: true});
+            };
+            req.onsuccess = () => {
+                clearTimeout(timer);
+                req.result.onversionchange = () => { req.result.close(); cacheDBPromise = null; };
+                resolve(req.result);
+            };
+            req.onerror = () => { clearTimeout(timer); reject(req.error); };
+            req.onblocked = () => { clearTimeout(timer); reject(new Error('indexedDB blocked')); };
+        }).catch(e => { cacheDBPromise = null; throw e; });
+    }
+    return cacheDBPromise;
 }
 async function cacheGet(name) {
     try {
