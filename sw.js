@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kps-cache-v30';
+const CACHE_NAME = 'kps-cache-v31';
 const urlsToCache = [
   'index.html',
   'manifest.json',
