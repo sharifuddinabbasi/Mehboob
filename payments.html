@@ -32,6 +32,9 @@
         .footer { background-color: #212529; color: #adb5bd; padding: 20px 0; text-align: center; margin-top: 50px; }
     .card p,.card .card-text,.card .text-muted{color:#1d2c4f!important;font-weight:500;}
 html body .card .card-header,html body .card .card-header h2,html body .card .card-header h3,html body .card .card-header h4,html body .card .card-header h5,html body .card .card-header h6,html body .card .card-header span,html body .card .card-header div{color:#f6c453!important;}
+td.cell-editing{padding:0!important}
+.cell-edit-box{width:100%!important;height:100%!important;min-height:48px;box-sizing:border-box;border:2px solid #c9a227!important;border-radius:4px!important;font-size:15px!important;padding:8px!important;background:#fffbe6!important;color:#111!important;display:block}
+textarea.cell-edit-box{resize:none;line-height:1.35}
 </style>
 
 <style>
@@ -401,7 +404,7 @@ async function saveCellEdit(id,f,val){
   await updateRecord('transactions',id,fields); await load(true);
 }
 function startCellEdit(td){
-  if(!td||td.querySelector('input,select'))return;
+  if(!td||td.querySelector('input,select,textarea'))return;
   const tr=td.closest('tr'),id=tr?.dataset.id,f=td.dataset.f,t=id&&txById(id);
   if(!t||!f)return;
   const old=td.innerHTML; let el;
@@ -412,18 +415,21 @@ function startCellEdit(td){
     el.innerHTML=opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('');
     el.value=t.accountId||'';
   }else{
-    el=document.createElement('input'); el.className='form-control form-control-sm';
-    el.type=f==='date'?'date':f==='amount'?'number':'text';
+    if(f==='date'||f==='amount'){ el=document.createElement('input'); el.type=f==='date'?'date':'number'; }
+    else el=document.createElement('textarea');
+    el.className='form-control form-control-sm';
     el.value=f==='date'?(t.date||'').slice(0,10):f==='amount'?(t.amount||''):(t[f]||'');
   }
-  td.innerHTML=''; td.appendChild(el); el.focus(); if(el.select)el.select();
+  const cellH=td.offsetHeight;
+  el.classList.add('cell-edit-box'); el.style.minHeight=Math.max(cellH,48)+'px';
+  td.classList.add('cell-editing'); td.innerHTML=''; td.appendChild(el); el.focus(); if(el.select)el.select();
   let done=false;
   const finish=async save=>{ if(done)return; done=true;
-    if(!save){td.innerHTML=old;return;}
+    if(!save){td.classList.remove('cell-editing');td.innerHTML=old;return;}
     try{ await saveCellEdit(id,f,el.value.trim()); }
-    catch(e){ td.innerHTML=old; alert(e.message); } };
+    catch(e){ td.classList.remove('cell-editing'); td.innerHTML=old; alert(e.message); } };
   el.addEventListener('blur',()=>finish(true));
-  el.addEventListener('keydown',e=>{ if(e.key==='Enter')el.blur(); if(e.key==='Escape')finish(false); });
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter'&&(el.tagName!=='TEXTAREA'||e.ctrlKey)){e.preventDefault();el.blur();} if(e.key==='Escape')finish(false); });
   el.addEventListener('click',e=>e.stopPropagation());
 }
 (function(){ const tb=$('paymentTableBody'); let lastTap=0,lastTd=null;
