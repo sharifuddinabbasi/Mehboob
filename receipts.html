@@ -371,14 +371,20 @@ import {db,ref,get,set,update,push,remove,esc,fmt,fmtN,dateDisp,todayISO,loadNod
 
 const $=id=>document.getElementById(id); let DATA=null;
 const GROUP_CODES=['CU007','CU024','CU028','CU029','CU044','CU060'];
-async function load(){
-  DATA=await loadNodes(['transactions','customers','bank_accounts']);
+function fillReceiptDropdowns(){
+  const curC=$('rCustomer').value, curA=$('rAccount').value;
   $('rCustomer').innerHTML='<option value="">- Customer -</option>'+
     '<option value="GROUP:ice_cream_factory">★ COMBINED GROUP: Ice Cream Factory (Ali bhai) — 6 Ledgers</option>'+
     activeCustomers(DATA.customers).map(c=>`<option value="${esc(c.code)}">[${esc(c.code)}] ${esc(c.name)}</option>`).join('');
   $('rAccount').innerHTML='<option value="">- No Account (credit sale) -</option>'+
     accountList(DATA.bank_accounts).map(a=>`<option value="${esc(a.accountId)}">${esc(acctLabel(a))}</option>`).join('');
-  $('rDate').value=todayISO();
+  $('rCustomer').value=curC; $('rAccount').value=curA;
+}
+async function load(force){
+  DATA=await loadNodes(['transactions','customers','bank_accounts'],
+    fresh=>{ DATA=fresh; fillReceiptDropdowns(); render(); }, {forceFresh:!!force});
+  fillReceiptDropdowns();
+  if(!force && !$('rDate').value)$('rDate').value=todayISO();
   render();
 }
 function render(){
@@ -389,7 +395,7 @@ function render(){
    <td>${esc(t.method||'')}</td><td>${esc(t.account||(t.type==='sale'?'Credit Sale':''))}</td>
    <td class="text-center">${t.scope==='both'?`<button class="btn btn-sm btn-danger" onclick="delTx('${t.id}')">Delete</button>`:'<small>Imported</small>'}</td></tr>`).join('');
 }
-window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(); } };
+window.delTx=async id=>{ if(confirm('Delete this entry?')){ await remove(ref(db,'transactions/'+id)); load(true); } };
 function syncForm(){ $('rSplitWrap').style.display=$('rCustomer').value==='GROUP:ice_cream_factory'?'':'none'; }
 $('rCustomer').addEventListener('change',syncForm);
 $('rSave').addEventListener('click',async()=>{
@@ -437,7 +443,7 @@ $('rSave').addEventListener('click',async()=>{
     msg.textContent='✓ Entry save ho gayi. Daily ledger, customer ledger, bank/cash aur summary update ho gaye.';
     $('rAmount').value='';$('rDesc').value='';$('rPayer').value='';$('rInvoice').value='';$('rEvidence').value='';
     GROUP_CODES.forEach(code=>$('split'+code).value='');
-    await load();
+    await load(true);
   }catch(e){ msg.textContent='Error: '+e.message; }
 });
 load();
