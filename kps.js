@@ -295,9 +295,19 @@ async function updateSyncBadge() {
         }
     } catch (e) { /* badge is cosmetic */ }
 }
-// Top-left OFFLINE label on every page: shown while offline, gone when online.
+// Offline indicator (user 2026-12-26): on data pages NO OFFLINE pill (it
+// covered the page title) — the top blue strip turns red instead, via the
+// body.kp-offline class + each page's kp-offline-strip style. index.html
+// keeps the old top-left OFFLINE pill, unchanged.
 function updateOfflineBadge() {
     try {
+        const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+        if (page !== 'index.html') {
+            const old = document.getElementById('kpsOfflineBadge');
+            if (old) old.remove();
+            if (document.body) document.body.classList.toggle('kp-offline', !navigator.onLine);
+            return;
+        }
         let badge = document.getElementById('kpsOfflineBadge');
         if (!badge) {
             badge = document.createElement('div');
