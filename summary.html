@@ -317,6 +317,12 @@ body>.container-fluid>.card .card-body{height:auto!important;max-height:none!imp
 .table-responsive thead th{position:sticky!important;top:0!important;z-index:6}
 body>footer,body>.footer{display:block!important}
 @media (max-width:768px){.table-responsive{max-height:65dvh!important}body>footer,body>.footer{display:none!important}}
+</style><style id="kp-bottom-gap-fix">/* Page-scroll page: body min-height:100vh is the LARGE viewport (behind browser toolbar). Use small viewport height, cap table height in svh, and leave a clear gap + safe-area below the last card so nothing is cut at the bottom. */
+html,body{min-height:100svh!important}
+body{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important}
+body>.container-fluid>.card .table-responsive{max-height:62svh!important}
+@media (max-width:768px){body>.container-fluid>.card .table-responsive{max-height:65svh!important}}
+@media (max-width:768px){body>.container-fluid>.card.fz-list{margin-bottom:10px!important}}
 </style></head>
 <body>
 
