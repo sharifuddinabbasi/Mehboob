@@ -285,7 +285,12 @@ body>.container-fluid,body>.container{margin-top:6px!important;padding-top:0!imp
 </style><style id="kp-table-20">/* Desktop: table 20px shorter from bottom than before (20px gap -> 40px). Mobile: table 10px taller than before (20px gap -> 10px). */
 @media (min-width:769px){.fz-list{margin-bottom:40px!important}}
 @media (max-width:768px){.fz-list{margin-bottom:10px!important}body>footer,body>.footer{display:none!important}}
-</style><style id="kp-list-scroll-fix">.fz-entry{flex:0 1 auto!important;max-height:44dvh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain}.fz-entry form{overflow:visible!important}.fz-list{flex:1 1 auto!important;min-height:140px!important}.fz-list .table-responsive{overflow:auto!important;-webkit-overflow-scrolling:touch!important}</style></head>
+</style><style id="kp-list-scroll-fix">.fz-entry{flex:0 1 auto!important;max-height:44dvh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain}.fz-entry form{overflow:visible!important}.fz-list{flex:1 1 auto!important;min-height:140px!important}.fz-list .table-responsive{overflow:auto!important;-webkit-overflow-scrolling:touch!important}</style><style id="kp-bottom-gap-fix">/* Page-scroll page: body min-height:100vh is the LARGE viewport (behind browser toolbar). Use small viewport height, cap table height in svh, and leave a clear gap + safe-area below the last card so nothing is cut at the bottom. */
+html,body{min-height:100svh!important}
+body{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;box-sizing:border-box!important}
+body>.container-fluid>.card.fz-list .table-responsive{max-height:58svh!important}
+@media (max-width:768px){body>.container-fluid>.card.fz-list{margin-bottom:10px!important}}
+</style></head>
 <body>
 
     <!-- Header Section -->
