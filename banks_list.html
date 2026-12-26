@@ -316,27 +316,8 @@ body>.container-fluid>.card.fz-list .table-responsive{max-height:58svh!important
             </div>
         </div>
 <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
-            <div class="table-responsive p-0">
-                <table class="table table-bordered table-striped align-middle mb-0" style="min-width: 800px;">
-                    <thead class="table-dark">
-                        <tr>
-                            <th style="width: 8%;">Sr.No.</th>
-                            <th class="bank-title-col">Title of Account</th>
-                            <th style="width: 22%;">Account No.</th>
-                            <th class="bank-name-col">Bank</th>
-                            <th style="width: 14%;" class="text-center">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="bankTableBody">
-                        <!-- Data loaded dynamically -->
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
-            <div class="card-header bg-dark text-white py-3" style="display:flex;align-items:center;gap:10px;"><h5 class="mb-0" id="bankFormTitle"><i class="fa-solid fa-circle-plus text-warning"></i> Add New Bank Account</h5><button type="button" class="entry-toggle-btn" aria-expanded="true" title="Open / Close entry form" style="margin-left:auto;background:linear-gradient(135deg,#f6c453,#d4a017);color:#000000!important;-webkit-text-fill-color:#000000!important;border:none;border-radius:50%;width:42px;height:42px;min-width:42px;font-size:26px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;">&#9650;</button></div>
-            <div class="card-body">
+            <div class="card-header bg-dark text-white py-3" style="display:flex;align-items:center;gap:10px;"><h5 class="mb-0" id="bankFormTitle"><i class="fa-solid fa-circle-plus text-warning"></i> Add New Bank Account</h5><button type="button" class="entry-toggle-btn" aria-expanded="false" title="Open / Close entry form" style="margin-left:auto;background:linear-gradient(135deg,#f6c453,#d4a017);color:#000000!important;-webkit-text-fill-color:#000000!important;border:none;border-radius:50%;width:42px;height:42px;min-width:42px;font-size:26px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;">&#9660;</button></div>
+            <div class="card-body" style="display:none">
             <form id="bankForm" class="row g-2">
                 <input type="hidden" id="bankEditKey">
                 <div class="col-md-4">
@@ -354,6 +335,25 @@ body>.container-fluid>.card.fz-list .table-responsive{max-height:58svh!important
                     </button>
                 </div>
             </form>
+            </div>
+        </div>
+
+<div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+            <div class="table-responsive p-0">
+                <table class="table table-bordered table-striped align-middle mb-0" style="min-width: 800px;">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 8%;">Sr.No.</th>
+                            <th class="bank-title-col">Title of Account</th>
+                            <th style="width: 22%;">Account No.</th>
+                            <th class="bank-name-col">Bank</th>
+                            <th style="width: 14%;" class="text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bankTableBody">
+                        <!-- Data loaded dynamically -->
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -387,7 +387,7 @@ function render(){
 }
 window.editBank=key=>{ const a=DATA.bank_accounts[key]; if(!a)return;
   $('bankEditKey').value=key;$('bankTitle').value=a.title||'';$('bankAccNo').value=a.accNo||a.accountNo||'';
-  $('bankName').value=a.bankName||''; if($('bankFormTitle'))$('bankFormTitle').textContent='Edit Bank Account'; $('bankFormTitle').scrollIntoView({behavior:'smooth',block:'start'}); };
+  $('bankName').value=a.bankName||''; if($('bankFormTitle'))$('bankFormTitle').textContent='Edit Bank Account'; var _fc=$('bankFormTitle').closest('.card');if(_fc){var _fb=_fc.querySelector('.card-body');if(_fb)_fb.style.display='';var _ft=_fc.querySelector('.entry-toggle-btn');if(_ft){_ft.innerHTML='&#9650;';_ft.setAttribute('aria-expanded','true');}} $('bankFormTitle').scrollIntoView({behavior:'smooth',block:'start'}); };
 window.delBank=async key=>{ const a=DATA.bank_accounts[key]; if(!a)return;
   const n=txList(DATA.transactions).filter(t=>t.accountId===a.accountId||t.fromAccountId===a.accountId||t.toAccountId===a.accountId).length;
   if(!confirm('Delete bank account "'+(a.title||'')+'"?'+(n?'\nWarning: '+n+' ledger entries exist for this account. Entries will stay, only the account will be deleted.':'')+'\nThis cannot be undone.'))return;
