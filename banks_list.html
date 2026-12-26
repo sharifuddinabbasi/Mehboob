@@ -465,5 +465,19 @@ body>.container-fluid>.card{margin-bottom:10px!important}
 .fz-fixed,.fz-entry{display:block!important;overflow:visible!important;max-height:none!important}
 .fz-entry>.card-body{overflow:visible!important;max-height:none!important}
 @media(max-width:768px){body>footer,body>.footer{display:none!important}}
+</style><style id="kp-list-table-full-v43">/* Table fills remaining screen height like the frozen pages (v40): flex column pinned to small viewport, table card flex:1 with internal scroll, bottom border visible with a clear gap, never cut. Expanded Add/Edit form shrinks the table instead of pushing it off screen. */
+html,body{height:100dvh!important;height:100svh!important;min-height:0!important;max-height:100svh!important;overflow:hidden!important;overscroll-behavior:none!important}
+body{display:flex!important;flex-direction:column!important;margin:0!important;padding-bottom:env(safe-area-inset-bottom,0px)!important;box-sizing:border-box!important}
+.header-section{flex:0 0 auto!important}
+body>.container-fluid{flex:1 1 auto!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;margin-top:6px!important;margin-bottom:4px!important;width:100%}
+body>.container-fluid>.card{margin-bottom:6px!important}
+body>.container-fluid>.card.fz-fixed:not(.fz-entry){flex:0 0 auto!important;max-height:none!important;overflow:visible!important}
+body>.container-fluid>.card.fz-entry{flex:0 0 auto!important;min-height:0!important;max-height:none!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+body>.container-fluid>.card.fz-entry>.card-header{flex:0 0 auto!important}
+body>.container-fluid>.card.fz-entry>.card-body{flex:0 0 auto!important;min-height:0!important;max-height:38svh!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch!important}
+body>.container-fluid>.card.fz-list{flex:1 1 0!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;margin-bottom:36px!important}
+body>.container-fluid>.card.fz-list .table-responsive{flex:1 1 auto!important;min-height:0!important;max-height:none!important;overflow:auto!important;-webkit-overflow-scrolling:touch!important;overscroll-behavior:contain!important}
+body>footer,body>.footer{flex:0 0 auto!important;margin-top:0!important}
+@media (max-width:768px){body>.container-fluid{margin-bottom:0!important}body>.container-fluid>.card.fz-list{margin-bottom:10px!important}body>footer,body>.footer{display:none!important}}
 </style></body>
 </html>
