@@ -317,28 +317,8 @@ body>.container-fluid>.card.fz-list .table-responsive{max-height:58svh!important
             </div>
         </div>
 <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
-            <div class="table-responsive p-0">
-                <table class="table table-bordered table-striped align-middle mb-0" style="min-width: 700px;">
-                    <thead class="table-dark">
-                        <tr>
-                            <th style="width: 8%;">Sr.No.</th>
-                            <th style="width: 15%;">Code</th>
-                            <th class="name-col">Name</th>
-                            <th style="width: 20%;">Cell No.</th>
-                            <th class="address-col">Address</th>
-                            <th class="text-center" style="width: 15%;">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody id="customerTableBody">
-                        <!-- Data loaded dynamically -->
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
-            <div class="card-header bg-dark text-white py-3" style="display:flex;align-items:center;gap:10px;"><h5 class="mb-0" id="formTitle"><i class="fa-solid fa-user-plus text-warning"></i> Add New Customer</h5><button type="button" class="entry-toggle-btn" aria-expanded="true" title="Open / Close entry form" style="margin-left:auto;background:linear-gradient(135deg,#f6c453,#d4a017);color:#000000!important;-webkit-text-fill-color:#000000!important;border:none;border-radius:50%;width:42px;height:42px;min-width:42px;font-size:26px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;">&#9650;</button></div>
-            <div class="card-body">
+            <div class="card-header bg-dark text-white py-3" style="display:flex;align-items:center;gap:10px;"><h5 class="mb-0" id="formTitle"><i class="fa-solid fa-user-plus text-warning"></i> Add New Customer</h5><button type="button" class="entry-toggle-btn" aria-expanded="false" title="Open / Close entry form" style="margin-left:auto;background:linear-gradient(135deg,#f6c453,#d4a017);color:#000000!important;-webkit-text-fill-color:#000000!important;border:none;border-radius:50%;width:42px;height:42px;min-width:42px;font-size:26px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;">&#9660;</button></div>
+            <div class="card-body" style="display:none">
             <form id="customerForm" class="row g-2">
                 <input type="hidden" id="editKey">
                 <div class="col-md-2">
@@ -359,6 +339,26 @@ body>.container-fluid>.card.fz-list .table-responsive{max-height:58svh!important
                     </button>
                 </div>
             </form>
+            </div>
+        </div>
+
+<div class="card shadow-sm border-0 bg-white rounded-4 overflow-hidden mb-4">
+            <div class="table-responsive p-0">
+                <table class="table table-bordered table-striped align-middle mb-0" style="min-width: 700px;">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 8%;">Sr.No.</th>
+                            <th style="width: 15%;">Code</th>
+                            <th class="name-col">Name</th>
+                            <th style="width: 20%;">Cell No.</th>
+                            <th class="address-col">Address</th>
+                            <th class="text-center" style="width: 15%;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="customerTableBody">
+                        <!-- Data loaded dynamically -->
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -398,7 +398,7 @@ function render(){
 window.editCust=key=>{ const c=DATA.customers[key]; if(!c)return;
   $('editKey').value=key;$('custCode').value=c.code||'';$('custName').value=c.name||'';
   $('custCell').value=c.cell||c.phone||'';$('custAddress').value=c.address||'';
-  if($('formTitle'))$('formTitle').textContent='Edit Customer'; $('formTitle').scrollIntoView({behavior:'smooth',block:'start'}); };
+  if($('formTitle'))$('formTitle').textContent='Edit Customer'; var _fc=$('formTitle').closest('.card');if(_fc){var _fb=_fc.querySelector('.card-body');if(_fb)_fb.style.display='';var _ft=_fc.querySelector('.entry-toggle-btn');if(_ft){_ft.innerHTML='&#9650;';_ft.setAttribute('aria-expanded','true');}} $('formTitle').scrollIntoView({behavior:'smooth',block:'start'}); };
 window.delCust=async key=>{ const c=DATA.customers[key]; if(!c)return;
   const n=txList(DATA.transactions).filter(t=>t.customerCode===c.code||t.customer===c.code||t.customerName===c.name).length;
   if(!confirm('Delete customer "'+(c.name||c.code)+'"?'+(n?'\nWarning: '+n+' ledger entries exist for this customer. Entries will stay, only the customer will be deleted.':'')+'\nThis cannot be undone.'))return;
